@@ -3,10 +3,11 @@ use rustines_macro::Memento;
 
 use crate::{
     arch::{
-        bus::{Bus, DmcDmaState, DummyReadResult, OamDmaState},
+        bus::{Bus, DummyReadResult},
         instr_tracer::InstructionTracer,
         instrs::instr_table::INSTR_TABLE,
         registers::*,
+        system::{DmcDmaState, OamDmaState},
     },
     utils::bit_utils::*,
 };
@@ -49,37 +50,35 @@ impl Cpu {
         self.tracer = InstructionTracer::new();
     }
 
-    pub fn tick(&mut self, bus: &mut Bus) {
-        if bus.is_oam_dma_state_running() {
-            self.run_oam_dma_cycle(bus);
+    pub fn tick(&mut self, mut bus: Bus) {
+        if bus.oam_dma_state().is_running() {
+            self.run_oam_dma_cycle(&mut bus);
             return;
         }
 
-        if bus.is_dmc_dma_state_running() {
-            self.run_dmc_dma_cycle(bus);
+        if bus.dmc_dma_state().is_running() {
+            self.run_dmc_dma_cycle(&mut bus);
             return;
         }
 
-        if let Some(value) = self.handle_interrupts(bus) {
+        if let Some(value) = self.handle_interrupts(&mut bus) {
             self.clock += value as u64;
             return;
         }
 
-        bus.tick_started();
-
         let pc = self.registers.pc;
         let opcode = bus.read(self.registers.pc);
 
-        self.poll_irq(bus, self.registers.get_i());
+        self.poll_irq(&bus, self.registers.get_i());
 
         let instr = &INSTR_TABLE[opcode as usize];
 
         self.tracer
-            .trace_instruction(&self.registers, self.clock, bus, instr);
+            .trace_instruction(&self.registers, self.clock, &bus, instr);
 
         self.registers.pc = self.registers.pc.wrapping_add(1);
 
-        let cycles = (instr.fun)(self, bus);
+        let cycles = (instr.fun)(self, &mut bus);
 
         self.clock += cycles as u64;
 
@@ -90,7 +89,7 @@ impl Cpu {
             );
         }
 
-        self.poll_nmi(bus);
+        self.poll_nmi(&mut bus);
     }
 
     pub fn burn_internal_cycle(&mut self, bus: &mut Bus) {
@@ -296,7 +295,7 @@ impl Cpu {
     }
 
     fn poll_irq(&mut self, bus: &Bus, irq_masked: bool) {
-        let irq_line_low = bus.apu().irq_active() || bus.mapper_ref().irq_active();
+        let irq_line_low = bus.apu().irq_active() || bus.mapper().irq_active();
 
         if irq_line_low && !irq_masked {
             self.pending_irq_execution = true;
@@ -306,7 +305,7 @@ impl Cpu {
     fn run_oam_dma_cycle(&mut self, bus: &mut Bus) {
         use OamDmaState::*;
 
-        let next_state = match bus.oam_dma_state() {
+        let next_state = match *bus.oam_dma_state() {
             Starting {
                 cnt,
                 address,
@@ -342,14 +341,14 @@ impl Cpu {
             NotRunning => unreachable!(),
         };
 
-        bus.set_oam_dma_state(next_state);
+        *bus.oam_dma_state_mut() = next_state;
         self.clock += 1;
     }
 
     fn run_dmc_dma_cycle(&mut self, bus: &mut Bus) {
         use DmcDmaState::*;
 
-        let next_state = match bus.dmc_dma_state() {
+        let next_state = match *bus.dmc_dma_state() {
             Halt { address } => {
                 bus.read(self.registers.pc);
                 Dummy { address }
@@ -374,7 +373,7 @@ impl Cpu {
             NotRunning => unreachable!(),
         };
 
-        bus.set_dmc_dma_state(next_state);
+        *bus.dmc_dma_state_mut() = next_state;
         self.clock += 1;
     }
 }
@@ -385,7 +384,8 @@ mod tests {
 
     #[test]
     fn test_push_pop_peek() {
-        let (mut cpu, mut bus) = setup_tests();
+        let mut system = setup_tests();
+        let (cpu, mut bus) = system.split_mut();
 
         cpu.push8(&mut bus, 0xAB);
 
@@ -413,7 +413,8 @@ mod tests {
 
     #[test]
     fn test_decode_absolute() {
-        let (mut cpu, mut bus) = setup_tests();
+        let mut system = setup_tests();
+        let (cpu, mut bus) = system.split_mut();
 
         bus.write(cpu.registers.pc + 1, 0xcd);
         bus.write(cpu.registers.pc + 2, 0xab);
@@ -426,7 +427,8 @@ mod tests {
 
     #[test]
     fn test_decode_immediate() {
-        let (mut cpu, mut bus) = setup_tests();
+        let mut system = setup_tests();
+        let (cpu, mut bus) = system.split_mut();
 
         bus.write(cpu.registers.pc + 1, 0xcd);
         cpu.registers.pc += 1;
@@ -438,7 +440,8 @@ mod tests {
 
     #[test]
     fn test_decode_zeropage() {
-        let (mut cpu, mut bus) = setup_tests();
+        let mut system = setup_tests();
+        let (cpu, mut bus) = system.split_mut();
 
         bus.write(cpu.registers.pc + 1, 0xcd);
         cpu.registers.pc += 1;
@@ -450,7 +453,8 @@ mod tests {
 
     #[test]
     fn test_decode_absolute_indexed() {
-        let (mut cpu, mut bus) = setup_tests();
+        let mut system = setup_tests();
+        let (cpu, mut bus) = system.split_mut();
 
         bus.write(cpu.registers.pc + 1, 0xcd);
         bus.write(cpu.registers.pc + 2, 0xab);
@@ -463,7 +467,8 @@ mod tests {
 
     #[test]
     fn test_decode_absolute_indexed_wrapping() {
-        let (mut cpu, mut bus) = setup_tests();
+        let mut system = setup_tests();
+        let (cpu, mut bus) = system.split_mut();
 
         bus.write(cpu.registers.pc + 1, 0xfe);
         bus.write(cpu.registers.pc + 2, 0xff);
@@ -476,7 +481,8 @@ mod tests {
 
     #[test]
     fn test_decode_zeropage_indexed() {
-        let (mut cpu, mut bus) = setup_tests();
+        let mut system = setup_tests();
+        let (cpu, mut bus) = system.split_mut();
 
         bus.write(cpu.registers.pc + 1, 0xcd);
         cpu.registers.pc += 1;
@@ -488,7 +494,8 @@ mod tests {
 
     #[test]
     fn test_decode_zeropage_indexed_wrapping() {
-        let (mut cpu, mut bus) = setup_tests();
+        let mut system = setup_tests();
+        let (cpu, mut bus) = system.split_mut();
 
         bus.write(cpu.registers.pc + 1, 0xfe);
         cpu.registers.pc += 1;
@@ -500,7 +507,8 @@ mod tests {
 
     #[test]
     fn test_decode_indexed_indirect() {
-        let (mut cpu, mut bus) = setup_tests();
+        let mut system = setup_tests();
+        let (cpu, mut bus) = system.split_mut();
 
         bus.write(cpu.registers.pc + 1, 0xcd);
         cpu.registers.pc += 1;
@@ -517,7 +525,8 @@ mod tests {
 
     #[test]
     fn test_decode_indexed_indirect_wrapping() {
-        let (mut cpu, mut bus) = setup_tests();
+        let mut system = setup_tests();
+        let (cpu, mut bus) = system.split_mut();
 
         bus.write(cpu.registers.pc + 1, 0xff);
         cpu.registers.pc += 1;
@@ -534,7 +543,8 @@ mod tests {
 
     #[test]
     fn test_decode_indirect_indexed() {
-        let (mut cpu, mut bus) = setup_tests();
+        let mut system = setup_tests();
+        let (cpu, mut bus) = system.split_mut();
 
         bus.write(cpu.registers.pc + 1, 0xcd);
         cpu.registers.pc += 1;
@@ -551,7 +561,8 @@ mod tests {
 
     #[test]
     fn test_decode_indirect_indexed_wrapping() {
-        let (mut cpu, mut bus) = setup_tests();
+        let mut system = setup_tests();
+        let (cpu, mut bus) = system.split_mut();
 
         bus.write(cpu.registers.pc + 1, 0xcd);
         cpu.registers.pc += 1;

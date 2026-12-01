@@ -1,13 +1,13 @@
 use log::trace;
-use rustines_macro::Memento;
 
 use crate::{
+    Mapper,
     arch::{
         apu::Apu,
         controller::NesController,
-        mappers::mapper::{Mapper, MapperBox},
-        memento::{MementoReadable, MementoReader, MementoResult, MementoWriteable, MementoWriter},
+        mappers::mapper::MapperBox,
         ppu::Ppu,
+        system::{DmcDmaState, NesRam, OamDmaState},
         zapper::Zapper,
     },
     utils::bit_utils::to_u16,
@@ -35,70 +35,50 @@ impl Controller2 {
     }
 }
 
-#[derive(Memento)]
-pub struct Bus {
-    #[memento]
-    nes_ram: [u8; 2048],
-    #[memento(fill)]
-    ppu: Ppu,
-    #[memento(fill)]
-    apu: Apu,
-    #[memento(fill)]
-    mapper: MapperBox,
-    controller1: NesController,
-    controller2: Controller2,
-    #[memento]
-    open_bus_value: u8,
-    #[memento]
+pub struct Bus<'a> {
+    nes_ram: &'a mut NesRam,
+    ppu: &'a mut Ppu,
+    apu: &'a mut Apu,
+    mapper: &'a mut MapperBox,
+    controller1: &'a mut NesController,
+    controller2: &'a mut Controller2,
+    open_bus_value: &'a mut u8,
+    total_cycles: &'a mut usize,
+    oam_dma_state: &'a mut OamDmaState,
+    dmc_dma_state: &'a mut DmcDmaState,
     cycles_cnt: usize,
-    #[memento]
-    total_cycles: usize,
-    #[memento]
     tracing_enabled: bool,
-    #[memento]
-    oam_dma_state: OamDmaState,
-    #[memento]
-    dmc_dma_state: DmcDmaState,
 }
 
-impl Bus {
-    pub fn new(mapper: MapperBox, ppu: Ppu, apu: Apu, controller2: Controller2) -> Self {
+impl<'a> Bus<'a> {
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(
+        nes_ram: &'a mut NesRam,
+        ppu: &'a mut Ppu,
+        apu: &'a mut Apu,
+        mapper: &'a mut MapperBox,
+        controller1: &'a mut NesController,
+        controller2: &'a mut Controller2,
+        open_bus_value: &'a mut u8,
+        total_cycles: &'a mut usize,
+        oam_dma_state: &'a mut OamDmaState,
+        dmc_dma_state: &'a mut DmcDmaState,
+        tracing_enabled: bool,
+    ) -> Self {
         Self {
-            nes_ram: [0; 2048],
+            nes_ram,
             ppu,
             apu,
             mapper,
-            controller1: NesController::new(1),
+            controller1,
             controller2,
-            open_bus_value: 0,
+            open_bus_value,
             cycles_cnt: 0,
-            total_cycles: 0,
-            tracing_enabled: false,
-            oam_dma_state: OamDmaState::NotRunning,
-            dmc_dma_state: DmcDmaState::NotRunning,
+            total_cycles,
+            tracing_enabled,
+            oam_dma_state,
+            dmc_dma_state,
         }
-    }
-
-    pub fn reset(&mut self) {
-        self.nes_ram.fill(0);
-        self.ppu.reset();
-        self.apu.reset();
-        self.mapper.reset();
-        self.controller1.reset();
-        self.controller2.reset();
-        self.open_bus_value = 0;
-        self.cycles_cnt = 0;
-        self.total_cycles = 0;
-        self.oam_dma_state = OamDmaState::NotRunning;
-        self.dmc_dma_state = DmcDmaState::NotRunning;
-    }
-
-    pub fn enable_tracing(&mut self, tracing_enabled: bool) {
-        self.tracing_enabled = tracing_enabled;
-    }
-
-    pub fn tick_started(&mut self) {
-        self.cycles_cnt = 0;
     }
 
     pub fn tick_ended(&mut self, exp: u8) -> Option<usize> {
@@ -112,7 +92,7 @@ impl Bus {
     }
 
     pub fn total_cycles(&self) -> usize {
-        self.total_cycles
+        *self.total_cycles
     }
 
     pub fn push(&mut self, sp: u8, val: u8) {
@@ -125,56 +105,11 @@ impl Bus {
         self.read(sp)
     }
 
-    pub fn ppu(&self) -> &Ppu {
-        &self.ppu
-    }
-
-    pub fn ppu_mut(&mut self) -> &mut Ppu {
-        &mut self.ppu
-    }
-
-    pub fn apu(&self) -> &Apu {
-        &self.apu
-    }
-
-    pub fn apu_mut(&mut self) -> &mut Apu {
-        &mut self.apu
-    }
-
-    pub fn mapper_ref(&self) -> &dyn Mapper {
-        self.mapper.as_ref()
-    }
-
-    pub fn mapper_mut(&mut self) -> &mut dyn Mapper {
-        self.mapper.as_mut()
-    }
-
-    pub fn controller1_mut(&mut self) -> &mut NesController {
-        &mut self.controller1
-    }
-
-    pub fn controller2_mut(&mut self) -> Option<&mut NesController> {
+    fn controller2_mut(&mut self) -> Option<&mut NesController> {
         match &mut self.controller2 {
             Controller2::NesController(ctrl) => Some(ctrl),
             Controller2::Zapper(_) => None,
         }
-    }
-    pub fn zapper_mut(&mut self) -> Option<&mut Zapper> {
-        match &mut self.controller2 {
-            Controller2::Zapper(zapper) => Some(zapper),
-            Controller2::NesController(_) => None,
-        }
-    }
-
-    pub fn set_zapper_input(&mut self, position: Option<(usize, usize)>, trigger_pressed: bool) {
-        if let Some(zapper) = self.zapper_mut() {
-            zapper.set_input(position, trigger_pressed);
-            self.ppu.set_zapper_position(position);
-        }
-    }
-
-    pub fn open_bus_value(&self) -> u8 {
-        self.open_bus_value
     }
 
     pub fn burn_cycle_from_cpu(&mut self) {
@@ -187,7 +122,7 @@ impl Bus {
 
     fn do_internal_cycle(&mut self) {
         self.cycles_cnt += 1;
-        self.total_cycles += 1;
+        *self.total_cycles += 1;
 
         let mapper = self.mapper.as_mut();
         if self.tracing_enabled {
@@ -205,8 +140,8 @@ impl Bus {
 
         let dmc = self.apu.dmc();
 
-        if self.dmc_dma_state == DmcDmaState::NotRunning && dmc.needs_dma() {
-            self.dmc_dma_state = DmcDmaState::Halt {
+        if *self.dmc_dma_state == DmcDmaState::NotRunning && dmc.needs_dma() {
+            *self.dmc_dma_state = DmcDmaState::Halt {
                 address: dmc.current_address(),
             };
         }
@@ -225,7 +160,7 @@ impl Bus {
                 Controller2::NesController(ctrl) => ctrl.peek_state(),
                 Controller2::Zapper(zapper) => zapper.read(self.ppu.zapper_light_detected()),
             },
-            _ => self.open_bus_value,
+            _ => *self.open_bus_value,
         }
     }
 
@@ -245,7 +180,7 @@ impl Bus {
             0x4000..=0x4017 => {
                 if address == 0x4016 {
                     let data = self.controller1.read();
-                    (data & 0b0001_1111) | (self.open_bus_value & 0b1110_0000)
+                    (data & 0b0001_1111) | (*self.open_bus_value & 0b1110_0000)
                 } else if address == 0x4017 {
                     let data = match &mut self.controller2 {
                         Controller2::NesController(ctrl) => ctrl.read(),
@@ -253,19 +188,19 @@ impl Bus {
                             zapper.read(self.ppu.zapper_light_detected())
                         }
                     };
-                    (data & 0b0001_1111) | (self.open_bus_value & 0b1110_0000)
+                    (data & 0b0001_1111) | (*self.open_bus_value & 0b1110_0000)
                 } else if address == 0x4015 {
                     update_open_bus = false;
                     let ind = address & 0b1111_1111;
-                    self.apu.cpu_read(ind, self.open_bus_value)
+                    self.apu.cpu_read(ind, *self.open_bus_value)
                 } else {
                     update_open_bus = false;
-                    self.open_bus_value
+                    *self.open_bus_value
                 }
             }
             0x4018..=0x5FFF => {
                 update_open_bus = false;
-                self.open_bus_value
+                *self.open_bus_value
             }
             0x6000..=0xFFFF => {
                 self.mapper.fetch_cpu(address)
@@ -274,7 +209,7 @@ impl Bus {
             }
         };
         if update_open_bus {
-            self.open_bus_value = value;
+            *self.open_bus_value = value;
         }
         if self.tracing_enabled {
             trace!(
@@ -296,7 +231,7 @@ impl Bus {
             );
         }
 
-        self.open_bus_value = val;
+        *self.open_bus_value = val;
 
         self.burn_cycle_from_bus();
 
@@ -325,7 +260,7 @@ impl Bus {
                         needs_alignment: !self.total_cycles.is_multiple_of(2),
                     };
 
-                    self.oam_dma_state = state;
+                    *self.oam_dma_state = state;
                 } else {
                     let ind = address & 0b1111_1111;
                     self.apu.cpu_write(ind as u8, val);
@@ -338,26 +273,6 @@ impl Bus {
                 self.mapper.store_cpu(address, val);
             }
         };
-    }
-
-    /// Read multiple bytes from the bus starting at the given address into the provided destination
-    /// slice. The destination slice will be filled with the read values.
-    ///
-    /// NOTE: This method will trigger side effects and update the open bus value for each read.
-    pub fn read_many(&mut self, addr: u16, destination: &mut [u8]) {
-        for (addr, v) in (addr..).zip(destination.iter_mut()) {
-            *v = self.read(addr);
-        }
-    }
-
-    /// Store multiple bytes to the bus starting at the given address from the provided source
-    /// slice. The source slice will be read for the values to store.
-    ///
-    /// NOTE: This method will trigger side effects and update the open bus value for each write.
-    pub fn write_many(&mut self, addr: u16, values: &[u8]) {
-        for (addr, v) in (addr..).zip(values.iter()) {
-            self.write(addr, *v);
-        }
     }
 
     /// Simulates a dummy read from the bus, which is used in certain addressing modes to account
@@ -386,169 +301,36 @@ impl Bus {
         DummyReadResult::new(raw_addr, boundary_crossed)
     }
 
-    pub fn dmc_needs_dma(&self) -> bool {
-        self.apu.dmc().needs_dma()
-    }
-
-    pub fn oam_dma_state(&self) -> OamDmaState {
+    pub(crate) fn oam_dma_state(&self) -> &OamDmaState {
         self.oam_dma_state
     }
 
-    pub fn is_oam_dma_state_running(&self) -> bool {
-        !matches!(self.oam_dma_state, OamDmaState::NotRunning)
-    }
-
-    pub(crate) fn set_oam_dma_state(&mut self, next_state: OamDmaState) {
-        self.oam_dma_state = next_state;
-    }
-
-    pub(crate) fn is_dmc_dma_state_running(&self) -> bool {
-        !matches!(self.dmc_dma_state, DmcDmaState::NotRunning)
-    }
-
-    pub fn dmc_dma_state(&self) -> DmcDmaState {
+    pub(crate) fn dmc_dma_state(&self) -> &DmcDmaState {
         self.dmc_dma_state
     }
 
-    pub(crate) fn set_dmc_dma_state(&mut self, next_state: DmcDmaState) {
-        self.dmc_dma_state = next_state;
+    pub(crate) fn oam_dma_state_mut(&mut self) -> &mut OamDmaState {
+        self.oam_dma_state
     }
-}
 
-#[derive(Clone, Copy, Debug)]
-pub enum OamDmaState {
-    NotRunning,
-    Starting {
-        cnt: usize,
-        address: u16,
-        needs_alignment: bool,
-    },
-    Aligning {
-        cnt: usize,
-        address: u16,
-    },
-    Reading {
-        cnt: usize,
-        address: u16,
-    },
-    Writing {
-        cnt: usize,
-        address: u16,
-        data: u8,
-    },
-}
-
-impl MementoWriteable for OamDmaState {
-    fn write_memento(&self, writer: &mut MementoWriter) {
-        match self {
-            OamDmaState::NotRunning => 0u8.write_memento(writer),
-            OamDmaState::Starting {
-                cnt,
-                address,
-                needs_alignment,
-            } => {
-                1u8.write_memento(writer);
-                cnt.write_memento(writer);
-                address.write_memento(writer);
-                needs_alignment.write_memento(writer);
-            }
-            OamDmaState::Aligning { cnt, address } => {
-                2u8.write_memento(writer);
-                cnt.write_memento(writer);
-                address.write_memento(writer);
-            }
-            OamDmaState::Reading { cnt, address } => {
-                3u8.write_memento(writer);
-                cnt.write_memento(writer);
-                address.write_memento(writer);
-            }
-            OamDmaState::Writing { cnt, address, data } => {
-                4u8.write_memento(writer);
-                cnt.write_memento(writer);
-                address.write_memento(writer);
-                data.write_memento(writer);
-            }
-        }
+    pub(crate) fn dmc_dma_state_mut(&mut self) -> &mut DmcDmaState {
+        self.dmc_dma_state
     }
-}
 
-impl MementoReadable for OamDmaState {
-    fn read_memento(reader: &mut MementoReader) -> MementoResult<Self> {
-        match reader.read_memento::<u8>()? {
-            0 => Ok(OamDmaState::NotRunning),
-            1 => Ok(OamDmaState::Starting {
-                cnt: reader.read_memento()?,
-                address: reader.read_memento()?,
-                needs_alignment: reader.read_memento()?,
-            }),
-            2 => Ok(OamDmaState::Aligning {
-                cnt: reader.read_memento()?,
-                address: reader.read_memento()?,
-            }),
-            3 => Ok(OamDmaState::Reading {
-                cnt: reader.read_memento()?,
-                address: reader.read_memento()?,
-            }),
-            4 => Ok(OamDmaState::Writing {
-                cnt: reader.read_memento()?,
-                address: reader.read_memento()?,
-                data: reader.read_memento()?,
-            }),
-            v => Err(reader.read_error(v.to_string())),
-        }
+    pub(crate) fn ppu_mut(&mut self) -> &mut Ppu {
+        self.ppu
     }
-}
 
-#[derive(PartialEq, Eq, Clone, Copy, Debug)]
-pub enum DmcDmaState {
-    NotRunning,
-    Halt { address: u16 },
-    Dummy { address: u16 },
-    Alignment { address: u16 },
-    Read { address: u16 },
-}
-
-impl MementoWriteable for DmcDmaState {
-    fn write_memento(&self, writer: &mut MementoWriter) {
-        match self {
-            DmcDmaState::NotRunning => 0u8.write_memento(writer),
-            DmcDmaState::Halt { address } => {
-                1u8.write_memento(writer);
-                address.write_memento(writer);
-            }
-            DmcDmaState::Dummy { address } => {
-                2u8.write_memento(writer);
-                address.write_memento(writer);
-            }
-            DmcDmaState::Alignment { address } => {
-                3u8.write_memento(writer);
-                address.write_memento(writer);
-            }
-            DmcDmaState::Read { address } => {
-                4u8.write_memento(writer);
-                address.write_memento(writer);
-            }
-        }
+    pub(crate) fn apu(&self) -> &Apu {
+        self.apu
     }
-}
-impl MementoReadable for DmcDmaState {
-    fn read_memento(reader: &mut MementoReader) -> MementoResult<Self> {
-        match reader.read_memento::<u8>()? {
-            0 => Ok(DmcDmaState::NotRunning),
-            1 => Ok(DmcDmaState::Halt {
-                address: reader.read_memento()?,
-            }),
-            2 => Ok(DmcDmaState::Dummy {
-                address: reader.read_memento()?,
-            }),
-            3 => Ok(DmcDmaState::Alignment {
-                address: reader.read_memento()?,
-            }),
-            4 => Ok(DmcDmaState::Read {
-                address: reader.read_memento()?,
-            }),
-            v => Err(reader.read_error(v.to_string())),
-        }
+
+    pub(crate) fn apu_mut(&mut self) -> &mut Apu {
+        self.apu
+    }
+
+    pub(crate) fn mapper(&self) -> &dyn Mapper {
+        self.mapper.as_ref()
     }
 }
 

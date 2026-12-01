@@ -9,6 +9,7 @@ pub mod memento;
 pub mod ppu;
 pub mod registers;
 pub mod rom_structs;
+pub mod system;
 pub mod utils;
 pub mod zapper;
 

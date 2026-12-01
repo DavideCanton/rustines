@@ -96,8 +96,6 @@ impl InitializingState {
         input_map: InputMap,
         main_window: Arc<Window>,
     ) -> Box<dyn State> {
-        let ppu = core::Ppu::new(renderer);
-
         let audio: core::AudioOutputBox = match CpalOutput::new() {
             Ok(mut cpal) => {
                 cpal.play().expect("Can't play");
@@ -109,14 +107,6 @@ impl InitializingState {
             }
         };
 
-        let apu = core::Apu::new(audio);
-
-        let ctrl2 = if self.zapper {
-            core::Controller2::zapper()
-        } else {
-            core::Controller2::nes_controller()
-        };
-
         load_save_game(
             &self.nes_rom,
             self.mapper.as_ref(),
@@ -124,22 +114,18 @@ impl InitializingState {
             &self.proxy,
         );
 
-        let mut bus = core::Bus::new(self.mapper, ppu, apu, ctrl2);
-        let mut cpu = core::Cpu::new();
+        let mut system = core::System::new(renderer, audio, self.mapper, self.zapper);
 
         if self.trace_boot {
-            cpu.enable_tracing(true);
-            bus.enable_tracing(true);
-            bus.ppu_mut().enable_tracing(true);
+            system.enable_tracing(true);
         }
 
         let new_state = RunningState {
             rom_name: self.rom_name,
             nes_rom: self.nes_rom,
-            bus,
             render_counter: FpsCounter::new(),
             update_counter: FpsCounter::new(),
-            cpu,
+            system,
             input_map,
             log_point: 1,
             pattern_window: PatternTableWindow::new(),

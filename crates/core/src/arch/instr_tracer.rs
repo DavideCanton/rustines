@@ -2,8 +2,8 @@ use log::{Level, log_enabled, trace};
 use rustines_macro::Memento;
 
 use crate::{
-    Bus,
     arch::{
+        bus::Bus,
         instrs::instr_table::{INSTR_TABLE, Instr},
         registers::Registers,
     },

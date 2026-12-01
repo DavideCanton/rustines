@@ -1,15 +1,14 @@
 use bytemuck::Zeroable;
 
 use crate::{
-    Apu, Cpu, NoAudio, NoopRenderer, Ppu,
+    NoAudio, NoopRenderer, System,
     arch::{
-        bus::{Bus, Controller2},
         mappers::mapper_factory::instantiate_mapper,
         rom_structs::{CHR_ROM_BANK_SIZE, HEADER, INesHeader, PRG_ROM_BANK_SIZE},
     },
 };
 
-pub fn setup_tests() -> (Cpu, Bus) {
+pub fn setup_tests() -> System {
     let mut header = INesHeader::zeroed();
 
     header.header = *HEADER;
@@ -19,15 +18,9 @@ pub fn setup_tests() -> (Cpu, Bus) {
     let mapper =
         instantiate_mapper(&header, vec![0; PRG_ROM_BANK_SIZE + CHR_ROM_BANK_SIZE]).unwrap();
 
-    let bus = Bus::new(
-        mapper,
-        Ppu::new(Box::new(NoopRenderer)),
-        Apu::new(Box::new(NoAudio)),
-        Controller2::nes_controller(),
-    );
-    let mut cpu = Cpu::new();
+    let mut system = System::new(Box::new(NoopRenderer), Box::new(NoAudio), mapper, false);
 
-    cpu.registers.pc = 0x100;
+    system.split_mut().0.registers.pc = 0x100;
 
-    (cpu, bus)
+    system
 }

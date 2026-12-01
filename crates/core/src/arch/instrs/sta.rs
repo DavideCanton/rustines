@@ -64,21 +64,23 @@ mod tests {
 
     #[test]
     fn test_sta_zeropage_stores_a_reg() {
-        let (mut cpu, mut bus) = setup_tests();
+        let mut system = setup_tests();
+        let (cpu, mut bus) = system.split_mut();
 
         cpu.registers.a_reg = 0xAB;
         bus.write(cpu.registers.pc, 0x85);
         bus.write(cpu.registers.pc + 1, 0xDE);
         cpu.registers.pc += 1;
 
-        let cycles = zeropage(&mut cpu, &mut bus);
+        let cycles = zeropage(cpu, &mut bus);
 
         assert_sta(&mut bus, 0x00DE, 0xAB, 3, cycles);
     }
 
     #[test]
     fn test_sta_zeropage_x_stores_a_reg_with_offset() {
-        let (mut cpu, mut bus) = setup_tests();
+        let mut system = setup_tests();
+        let (cpu, mut bus) = system.split_mut();
 
         cpu.registers.a_reg = 0xAB;
         cpu.registers.x_reg = 0x10;
@@ -86,14 +88,15 @@ mod tests {
         bus.write(cpu.registers.pc + 1, 0xDE);
         cpu.registers.pc += 1;
 
-        let cycles = zeropage_x(&mut cpu, &mut bus);
+        let cycles = zeropage_x(cpu, &mut bus);
 
         assert_sta(&mut bus, 0x00EE, 0xAB, 4, cycles);
     }
 
     #[test]
     fn test_sta_zeropage_x_wraps_zero_page_address() {
-        let (mut cpu, mut bus) = setup_tests();
+        let mut system = setup_tests();
+        let (cpu, mut bus) = system.split_mut();
 
         cpu.registers.a_reg = 0xAB;
         cpu.registers.x_reg = 0x01;
@@ -101,14 +104,15 @@ mod tests {
         bus.write(cpu.registers.pc + 1, 0xFF);
         cpu.registers.pc += 1;
 
-        let cycles = zeropage_x(&mut cpu, &mut bus);
+        let cycles = zeropage_x(cpu, &mut bus);
 
         assert_sta(&mut bus, 0x0000, 0xAB, 4, cycles);
     }
 
     #[test]
     fn test_sta_absolute_stores_a_reg() {
-        let (mut cpu, mut bus) = setup_tests();
+        let mut system = setup_tests();
+        let (cpu, mut bus) = system.split_mut();
 
         cpu.registers.a_reg = 0xAB;
         bus.write(cpu.registers.pc, 0x8D);
@@ -116,14 +120,15 @@ mod tests {
         bus.write(cpu.registers.pc + 2, 0x12);
         cpu.registers.pc += 1;
 
-        let cycles = absolute(&mut cpu, &mut bus);
+        let cycles = absolute(cpu, &mut bus);
 
         assert_sta(&mut bus, 0x1234, 0xAB, 4, cycles);
     }
 
     #[test]
     fn test_sta_absolute_x_stores_a_reg() {
-        let (mut cpu, mut bus) = setup_tests();
+        let mut system = setup_tests();
+        let (cpu, mut bus) = system.split_mut();
 
         cpu.registers.a_reg = 0xAB;
         cpu.registers.x_reg = 0x10;
@@ -132,14 +137,15 @@ mod tests {
         bus.write(cpu.registers.pc + 2, 0x12);
         cpu.registers.pc += 1;
 
-        let cycles = absolute_x(&mut cpu, &mut bus);
+        let cycles = absolute_x(cpu, &mut bus);
 
         assert_sta(&mut bus, 0x1244, 0xAB, 5, cycles);
     }
 
     #[test]
     fn test_sta_absolute_x_wraps_page_when_indexed() {
-        let (mut cpu, mut bus) = setup_tests();
+        let mut system = setup_tests();
+        let (cpu, mut bus) = system.split_mut();
 
         cpu.registers.a_reg = 0xAB;
         cpu.registers.x_reg = 0x03;
@@ -148,14 +154,15 @@ mod tests {
         bus.write(cpu.registers.pc + 2, 0xFF);
         cpu.registers.pc += 1;
 
-        let cycles = absolute_x(&mut cpu, &mut bus);
+        let cycles = absolute_x(cpu, &mut bus);
 
         assert_sta(&mut bus, 0x0001, 0xAB, 5, cycles);
     }
 
     #[test]
     fn test_sta_absolute_y_stores_a_reg() {
-        let (mut cpu, mut bus) = setup_tests();
+        let mut system = setup_tests();
+        let (cpu, mut bus) = system.split_mut();
 
         cpu.registers.a_reg = 0xAB;
         cpu.registers.y_reg = 0x10;
@@ -164,14 +171,15 @@ mod tests {
         bus.write(cpu.registers.pc + 2, 0x12);
         cpu.registers.pc += 1;
 
-        let cycles = absolute_y(&mut cpu, &mut bus);
+        let cycles = absolute_y(cpu, &mut bus);
 
         assert_sta(&mut bus, 0x1244, 0xAB, 5, cycles);
     }
 
     #[test]
     fn test_sta_absolute_y_wraps_page_when_indexed() {
-        let (mut cpu, mut bus) = setup_tests();
+        let mut system = setup_tests();
+        let (cpu, mut bus) = system.split_mut();
 
         cpu.registers.a_reg = 0xAB;
         cpu.registers.y_reg = 0x03;
@@ -180,14 +188,15 @@ mod tests {
         bus.write(cpu.registers.pc + 2, 0xFF);
         cpu.registers.pc += 1;
 
-        let cycles = absolute_y(&mut cpu, &mut bus);
+        let cycles = absolute_y(cpu, &mut bus);
 
         assert_sta(&mut bus, 0x0001, 0xAB, 5, cycles);
     }
 
     #[test]
     fn test_sta_indirect_x_stores_a_reg() {
-        let (mut cpu, mut bus) = setup_tests();
+        let mut system = setup_tests();
+        let (cpu, mut bus) = system.split_mut();
 
         cpu.registers.a_reg = 0xAB;
         cpu.registers.x_reg = 0x10;
@@ -198,14 +207,15 @@ mod tests {
         bus.write(0x44, 0x10);
         bus.write(0x45, 0x11);
 
-        let cycles = indirect_x(&mut cpu, &mut bus);
+        let cycles = indirect_x(cpu, &mut bus);
 
         assert_sta(&mut bus, 0x1110, 0xAB, 6, cycles);
     }
 
     #[test]
     fn test_sta_indirect_x_wraps_zero_page_address() {
-        let (mut cpu, mut bus) = setup_tests();
+        let mut system = setup_tests();
+        let (cpu, mut bus) = system.split_mut();
 
         cpu.registers.a_reg = 0xAB;
         cpu.registers.x_reg = 0x10;
@@ -216,14 +226,15 @@ mod tests {
         bus.write(0x0E, 0x10);
         bus.write(0x0F, 0x11);
 
-        let cycles = indirect_x(&mut cpu, &mut bus);
+        let cycles = indirect_x(cpu, &mut bus);
 
         assert_sta(&mut bus, 0x1110, 0xAB, 6, cycles);
     }
 
     #[test]
     fn test_sta_indirect_y_stores_a_reg() {
-        let (mut cpu, mut bus) = setup_tests();
+        let mut system = setup_tests();
+        let (cpu, mut bus) = system.split_mut();
 
         cpu.registers.a_reg = 0xAB;
         cpu.registers.y_reg = 0x10;
@@ -234,14 +245,15 @@ mod tests {
         bus.write(0x34, 0x10);
         bus.write(0x35, 0x11);
 
-        let cycles = indirect_y(&mut cpu, &mut bus);
+        let cycles = indirect_y(cpu, &mut bus);
 
         assert_sta(&mut bus, 0x1120, 0xAB, 6, cycles);
     }
 
     #[test]
     fn test_sta_indirect_y_wraps_page_when_indexed() {
-        let (mut cpu, mut bus) = setup_tests();
+        let mut system = setup_tests();
+        let (cpu, mut bus) = system.split_mut();
 
         cpu.registers.a_reg = 0xAB;
         cpu.registers.y_reg = 0x20;
@@ -252,7 +264,7 @@ mod tests {
         bus.write(0x0E, 0xFE);
         bus.write(0x0F, 0xFF);
 
-        let cycles = indirect_y(&mut cpu, &mut bus);
+        let cycles = indirect_y(cpu, &mut bus);
 
         assert_sta(&mut bus, 0x001E, 0xAB, 6, cycles);
     }

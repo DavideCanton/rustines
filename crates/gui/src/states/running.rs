@@ -28,8 +28,7 @@ pub struct RunningState {
     pub(crate) rom_name: String,
     pub(crate) nes_rom: core::NesRom,
 
-    pub(crate) bus: core::Bus,
-    pub(crate) cpu: core::Cpu,
+    pub(crate) system: core::System,
 
     pub(crate) render_counter: FpsCounter,
     pub(crate) update_counter: FpsCounter,
@@ -81,8 +80,7 @@ impl RunningState {
 
     fn fill_with_saved_state(&mut self, decoded: Vec<u8>) {
         let mut rollback_writer = core::MementoWriter::new();
-        self.bus.write_memento(&mut rollback_writer);
-        self.cpu.write_memento(&mut rollback_writer);
+        self.system.write_memento(&mut rollback_writer);
         let rollback_buffer = rollback_writer.into_vec();
 
         let mut reader = core::MementoReader::new(&decoded);
@@ -104,15 +102,14 @@ impl RunningState {
     fn save_game(&mut self) {
         save_game(
             &self.nes_rom,
-            self.bus.mapper_ref(),
+            self.system.mapper_ref(),
             self.platform.as_ref(),
             &self.proxy,
         );
     }
 
     fn fill_data(&mut self, reader: &mut core::MementoReader) -> core::MementoResult {
-        self.bus.read_and_fill(reader)?;
-        self.cpu.read_and_fill(reader)
+        self.system.read_and_fill(reader)
     }
 
     fn update_logic(&mut self) {
@@ -124,13 +121,11 @@ impl RunningState {
             };
             for _ in 0..frame_to_run {
                 self.update_counter.update();
-                while !self.bus.ppu().frame_ready() {
-                    self.cpu.tick(&mut self.bus);
-
-                    self.auto_ab.process_tick(self.bus.controller1_mut());
+                while !self.system.tick() {
+                    self.auto_ab.process_tick(self.system.controller1_mut());
 
                     // save if enough frames have passed
-                    let current_frame = self.bus.ppu().current_frame();
+                    let current_frame = self.system.current_frame();
                     if current_frame != self.last_save
                         && current_frame.is_multiple_of(C::TARGET_FPS * C::SAVE_INTERVAL)
                     {
@@ -138,7 +133,7 @@ impl RunningState {
                         self.last_save = current_frame;
                     }
                 }
-                self.bus.ppu_mut().clear_frame_ready();
+                self.system.clear_frame_ready();
             }
         }
     }
@@ -163,14 +158,14 @@ impl RunningState {
 
             handle_input_keys(
                 input,
-                self.bus.controller1_mut(),
+                self.system.controller1_mut(),
                 self.input_map.key_map_1(),
             );
-            if let Some(ctrl2) = self.bus.controller2_mut() {
+            if let Some(ctrl2) = self.system.controller2_mut() {
                 handle_input_keys(input, ctrl2, self.input_map.key_map_2());
             }
 
-            if self.bus.zapper_mut().is_some() && self.zapper_needs_update {
+            if self.system.zapper_mut().is_some() && self.zapper_needs_update {
                 self.update_zapper_input();
             }
         }
@@ -201,7 +196,7 @@ impl RunningState {
                 }
             }
 
-            let ctrl = self.bus.controller1_mut();
+            let ctrl = self.system.controller1_mut();
             for r in released.difference(&pressed) {
                 ctrl.released(*r);
             }
@@ -221,13 +216,7 @@ impl RunningState {
         }
 
         if self.main_window_helper.key_pressed(KeyCode::F5) {
-            save_state(
-                &self.nes_rom,
-                &self.bus,
-                &self.cpu,
-                &self.proxy,
-                self.platform(),
-            );
+            save_state(&self.nes_rom, &self.system, &self.proxy, self.platform());
         }
         if self.main_window_helper.key_pressed(KeyCode::F9) {
             load_save_state(&self.nes_rom, &self.proxy, self.platform());
@@ -244,28 +233,28 @@ impl RunningState {
             }
 
             if self.main_window_helper.key_pressed(KeyCode::Digit1) {
-                let enabled = self.bus.apu_mut().mixer_mut().pulse1().toggle();
+                let enabled = self.system.apu_mut().mixer_mut().pulse1().toggle();
                 self.display_message(&format!(
                     "{} pulse 1",
                     if enabled { "Enabled" } else { "Disabled" }
                 ));
             }
             if self.main_window_helper.key_pressed(KeyCode::Digit2) {
-                let enabled = self.bus.apu_mut().mixer_mut().pulse2().toggle();
+                let enabled = self.system.apu_mut().mixer_mut().pulse2().toggle();
                 self.display_message(&format!(
                     "{} pulse 2",
                     if enabled { "Enabled" } else { "Disabled" }
                 ));
             }
             if self.main_window_helper.key_pressed(KeyCode::Digit3) {
-                let enabled = self.bus.apu_mut().mixer_mut().triangle().toggle();
+                let enabled = self.system.apu_mut().mixer_mut().triangle().toggle();
                 self.display_message(&format!(
                     "{} triangle",
                     if enabled { "Enabled" } else { "Disabled" }
                 ));
             }
             if self.main_window_helper.key_pressed(KeyCode::Digit4) {
-                let enabled = self.bus.apu_mut().mixer_mut().noise().toggle();
+                let enabled = self.system.apu_mut().mixer_mut().noise().toggle();
 
                 self.display_message(&format!(
                     "{} noise",
@@ -273,26 +262,29 @@ impl RunningState {
                 ));
             }
             if self.main_window_helper.key_pressed(KeyCode::Digit5) {
-                let enabled = self.bus.apu_mut().mixer_mut().dmc().toggle();
+                let enabled = self.system.apu_mut().mixer_mut().dmc().toggle();
                 self.display_message(&format!(
                     "{} dmc",
                     if enabled { "Enabled" } else { "Disabled" }
                 ));
             }
             if self.main_window_helper.key_pressed(KeyCode::Digit0) {
-                self.bus.apu_mut().mixer_mut().enable_all();
-                self.display_message("Enabled all audio channels");
+                let enabled = self.system.apu_mut().mixer_mut().toggle_all();
+                self.display_message(&format!(
+                    "{} all audio channels",
+                    if enabled { "Enabled" } else { "Disabled" }
+                ));
             }
 
             if self.main_window_helper.key_pressed(KeyCode::Digit6) {
-                let enabled = self.bus.ppu_mut().toggle_sprite_render();
+                let enabled = self.system.ppu_mut().toggle_sprite_render();
                 self.display_message(&format!(
                     "{} sprite rendering",
                     if enabled { "Enabled" } else { "Disabled" }
                 ));
             }
             if self.main_window_helper.key_pressed(KeyCode::Digit7) {
-                let enabled = self.bus.ppu_mut().toggle_background_render();
+                let enabled = self.system.ppu_mut().toggle_background_render();
                 self.display_message(&format!(
                     "{} background rendering",
                     if enabled { "Enabled" } else { "Disabled" }
@@ -300,15 +292,14 @@ impl RunningState {
             }
 
             if self.main_window_helper.key_pressed(KeyCode::KeyR) {
-                self.bus.reset();
-                self.cpu.reset();
+                self.system.reset();
                 self.display_message("Resetting");
             }
         }
     }
 
     fn display_message(&mut self, msg: &str) {
-        self.bus.ppu_mut().renderer_mut().display_message(
+        self.system.renderer_mut().display_message(
             msg,
             C::MESSAGE_SECONDS,
             C::MESSAGE_FONT_SIZE,
@@ -329,30 +320,29 @@ impl RunningState {
             }
 
             if self.main_window_helper.key_pressed(KeyCode::KeyD) {
-                core::debug_utils::debug_dump_nametables(&self.bus);
-                core::debug_utils::debug_dump_attribute_tables(&self.bus);
+                core::debug_utils::debug_dump_nametables(&self.system);
+                core::debug_utils::debug_dump_attribute_tables(&self.system);
                 self.display_message("Dumped NT + AT");
             }
 
             if self.main_window_helper.key_pressed(KeyCode::KeyP) {
-                core::debug_utils::debug_dump_palette(&self.bus);
+                core::debug_utils::debug_dump_palette(&self.system);
                 self.display_message("Dumped palette");
             }
 
             if self.main_window_helper.key_pressed(KeyCode::KeyO) {
-                core::debug_utils::debug_dump_oam(self.bus.ppu());
+                core::debug_utils::debug_dump_oam(self.system.ppu());
                 self.display_message("Dumped OAM");
             }
 
             if self.main_window_helper.key_pressed(KeyCode::KeyQ) {
-                core::debug_utils::debug_dump_state(&self.bus, &self.cpu);
+                core::debug_utils::debug_dump_state(&self.system);
                 self.display_message("Dumped state");
             }
 
             if self.main_window_helper.key_pressed(KeyCode::KeyF) {
                 let mut file = File::create("frame.ppm").expect("cannot create file");
-                self.bus
-                    .ppu()
+                self.system
                     .renderer()
                     .dump_frame(&mut file)
                     .expect("cannot dump frame");
@@ -366,16 +356,14 @@ impl RunningState {
 
                 self.log_point += 1;
 
-                self.cpu.enable_tracing(true);
-                self.bus.enable_tracing(true);
-                self.bus.ppu_mut().enable_tracing(true);
+                self.system.enable_tracing(true);
 
                 self.display_message("Set logpoint");
             }
 
             if self.main_window_helper.key_pressed(KeyCode::KeyS) {
                 self.pattern_window
-                    .show(self.bus.mapper_ref(), event_loop, 4);
+                    .show(self.system.mapper_ref(), event_loop, 4);
 
                 self.display_message("Displayed pattern window");
             }
@@ -393,7 +381,7 @@ impl RunningState {
             })
         });
 
-        self.bus
+        self.system
             .set_zapper_input(position, self.zapper_trigger_pressed);
     }
 }
@@ -412,7 +400,7 @@ impl State for RunningState {
         event: WindowEvent,
     ) -> Box<dyn State> {
         if window_id == self.main_window.id() {
-            if self.bus.zapper_mut().is_some() {
+            if self.system.zapper_mut().is_some() {
                 match &event {
                     WindowEvent::CursorMoved { position, .. } => {
                         self.cursor_position = Some((position.x, position.y));
@@ -442,7 +430,7 @@ impl State for RunningState {
                 self.accumulator += dt;
 
                 // Draw the current frame
-                self.bus.ppu_mut().renderer_mut().draw();
+                self.system.draw();
 
                 self.render_counter.update();
                 self.platform.set_title(
@@ -476,7 +464,7 @@ impl State for RunningState {
                 Some(content) => match zstd::decode_all(content.as_slice()) {
                     Ok(decoded) => {
                         info!("Read save file");
-                        self.bus.mapper_mut().set_prg_ram(&decoded);
+                        self.system.set_prg_ram(&decoded);
                     }
                     Err(e) => error!("Load save decompress failed: {e}"),
                 },
