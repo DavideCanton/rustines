@@ -35,16 +35,14 @@ pub fn load_save_game(
 
 pub fn save_state(
     nes_rom: &core::NesRom,
-    bus: &core::Bus,
-    cpu: &core::Cpu,
+    system: &core::System,
     proxy: &AppEventLoopProxy,
     platform: &dyn Platform,
 ) {
     if let Some(path) = nes_rom.file_path.as_ref() {
         let mut writer = core::MementoWriter::new();
 
-        bus.write_memento(&mut writer);
-        cpu.write_memento(&mut writer);
+        system.write_memento(&mut writer);
 
         match zstd::encode_all(writer.into_vec().as_slice(), SAVE_COMPRESSION_LEVEL) {
             Ok(compressed) => platform.start_write_binary_file(

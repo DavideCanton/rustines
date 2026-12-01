@@ -77,53 +77,57 @@ mod tests {
 
     #[test]
     fn test_lda_immediate_loads_value_and_updates_flags() {
-        let (mut cpu, mut bus) = setup_tests();
+        let mut system = setup_tests();
+        let (cpu, mut bus) = system.split_mut();
 
         bus.write(cpu.registers.pc, 0xA9);
         bus.write(cpu.registers.pc + 1, 0xDE);
 
         cpu.registers.pc += 1;
 
-        let cycles = immediate(&mut cpu, &mut bus);
+        let cycles = immediate(cpu, &mut bus);
 
-        assert_lda(&cpu, 0xDE, 2, cycles);
+        assert_lda(cpu, 0xDE, 2, cycles);
     }
 
     #[test]
     fn test_lda_immediate_zero_sets_zero_flag() {
-        let (mut cpu, mut bus) = setup_tests();
+        let mut system = setup_tests();
+        let (cpu, mut bus) = system.split_mut();
 
         bus.write(cpu.registers.pc, 0xA9);
         bus.write(cpu.registers.pc + 1, 0x00);
 
         cpu.registers.pc += 1;
 
-        let cycles = immediate(&mut cpu, &mut bus);
+        let cycles = immediate(cpu, &mut bus);
 
-        assert_lda(&cpu, 0x00, 2, cycles);
+        assert_lda(cpu, 0x00, 2, cycles);
         assert!(cpu.registers.get_z());
         assert!(!cpu.registers.get_n());
     }
 
     #[test]
     fn test_lda_immediate_negative_sets_negative_flag() {
-        let (mut cpu, mut bus) = setup_tests();
+        let mut system = setup_tests();
+        let (cpu, mut bus) = system.split_mut();
 
         bus.write(cpu.registers.pc, 0xA9);
         bus.write(cpu.registers.pc + 1, 0x80);
 
         cpu.registers.pc += 1;
 
-        let cycles = immediate(&mut cpu, &mut bus);
+        let cycles = immediate(cpu, &mut bus);
 
-        assert_lda(&cpu, 0x80, 2, cycles);
+        assert_lda(cpu, 0x80, 2, cycles);
         assert!(cpu.registers.get_n());
         assert!(!cpu.registers.get_z());
     }
 
     #[test]
     fn test_lda_zeropage_loads_value_from_memory() {
-        let (mut cpu, mut bus) = setup_tests();
+        let mut system = setup_tests();
+        let (cpu, mut bus) = system.split_mut();
 
         bus.write(cpu.registers.pc, 0xa5);
         bus.write(cpu.registers.pc + 1, 0xDE);
@@ -131,14 +135,15 @@ mod tests {
 
         cpu.registers.pc += 1;
 
-        let cycles = zeropage(&mut cpu, &mut bus);
+        let cycles = zeropage(cpu, &mut bus);
 
-        assert_lda(&cpu, 0xAB, 3, cycles);
+        assert_lda(cpu, 0xAB, 3, cycles);
     }
 
     #[test]
     fn test_lda_zeropage_x_loads_value_with_x_offset() {
-        let (mut cpu, mut bus) = setup_tests();
+        let mut system = setup_tests();
+        let (cpu, mut bus) = system.split_mut();
 
         bus.write(cpu.registers.pc, 0xb5);
         bus.write(cpu.registers.pc + 1, 0xDE);
@@ -147,14 +152,15 @@ mod tests {
         cpu.registers.pc += 1;
         cpu.registers.x_reg = 0x10;
 
-        let cycles = zeropage_x(&mut cpu, &mut bus);
+        let cycles = zeropage_x(cpu, &mut bus);
 
-        assert_lda(&cpu, 0xAB, 4, cycles);
+        assert_lda(cpu, 0xAB, 4, cycles);
     }
 
     #[test]
     fn test_lda_zeropage_x_wraps_zero_page_address() {
-        let (mut cpu, mut bus) = setup_tests();
+        let mut system = setup_tests();
+        let (cpu, mut bus) = system.split_mut();
 
         bus.write(cpu.registers.pc, 0xb5);
         bus.write(cpu.registers.pc + 1, 0xFF);
@@ -163,14 +169,15 @@ mod tests {
         cpu.registers.pc += 1;
         cpu.registers.x_reg = 0x01;
 
-        let cycles = zeropage_x(&mut cpu, &mut bus);
+        let cycles = zeropage_x(cpu, &mut bus);
 
-        assert_lda(&cpu, 0xAB, 4, cycles);
+        assert_lda(cpu, 0xAB, 4, cycles);
     }
 
     #[test]
     fn test_lda_absolute_loads_value_from_memory() {
-        let (mut cpu, mut bus) = setup_tests();
+        let mut system = setup_tests();
+        let (cpu, mut bus) = system.split_mut();
 
         bus.write(cpu.registers.pc, 0xad);
         bus.write(cpu.registers.pc + 1, 0x34);
@@ -179,14 +186,15 @@ mod tests {
 
         cpu.registers.pc += 1;
 
-        let cycles = absolute(&mut cpu, &mut bus);
+        let cycles = absolute(cpu, &mut bus);
 
-        assert_lda(&cpu, 0xAB, 4, cycles);
+        assert_lda(cpu, 0xAB, 4, cycles);
     }
 
     #[test]
     fn test_lda_absolute_x_loads_value_without_page_crossing() {
-        let (mut cpu, mut bus) = setup_tests();
+        let mut system = setup_tests();
+        let (cpu, mut bus) = system.split_mut();
 
         bus.write(cpu.registers.pc, 0xbd);
         bus.write(cpu.registers.pc + 1, 0x34);
@@ -196,14 +204,15 @@ mod tests {
         cpu.registers.pc += 1;
         cpu.registers.x_reg = 0x10;
 
-        let cycles = absolute_x(&mut cpu, &mut bus);
+        let cycles = absolute_x(cpu, &mut bus);
 
-        assert_lda(&cpu, 0xAB, 4, cycles);
+        assert_lda(cpu, 0xAB, 4, cycles);
     }
 
     #[test]
     fn test_lda_absolute_x_adds_extra_cycle_on_page_cross() {
-        let (mut cpu, mut bus) = setup_tests();
+        let mut system = setup_tests();
+        let (cpu, mut bus) = system.split_mut();
 
         bus.write(cpu.registers.pc, 0xbd);
         bus.write(cpu.registers.pc + 1, 0xFE);
@@ -213,14 +222,15 @@ mod tests {
         cpu.registers.pc += 1;
         cpu.registers.x_reg = 0x03;
 
-        let cycles = absolute_x(&mut cpu, &mut bus);
+        let cycles = absolute_x(cpu, &mut bus);
 
-        assert_lda(&cpu, 0xAB, 5, cycles);
+        assert_lda(cpu, 0xAB, 5, cycles);
     }
 
     #[test]
     fn test_lda_absolute_y_loads_value_without_page_crossing() {
-        let (mut cpu, mut bus) = setup_tests();
+        let mut system = setup_tests();
+        let (cpu, mut bus) = system.split_mut();
 
         bus.write(cpu.registers.pc, 0xb9);
         bus.write(cpu.registers.pc + 1, 0x34);
@@ -230,14 +240,15 @@ mod tests {
         cpu.registers.pc += 1;
         cpu.registers.y_reg = 0x10;
 
-        let cycles = absolute_y(&mut cpu, &mut bus);
+        let cycles = absolute_y(cpu, &mut bus);
 
-        assert_lda(&cpu, 0xAB, 4, cycles);
+        assert_lda(cpu, 0xAB, 4, cycles);
     }
 
     #[test]
     fn test_lda_absolute_y_adds_extra_cycle_on_page_cross() {
-        let (mut cpu, mut bus) = setup_tests();
+        let mut system = setup_tests();
+        let (cpu, mut bus) = system.split_mut();
 
         bus.write(cpu.registers.pc, 0xb9);
         bus.write(cpu.registers.pc + 1, 0xFE);
@@ -247,14 +258,15 @@ mod tests {
         cpu.registers.pc += 1;
         cpu.registers.y_reg = 0x03;
 
-        let cycles = absolute_y(&mut cpu, &mut bus);
+        let cycles = absolute_y(cpu, &mut bus);
 
-        assert_lda(&cpu, 0xAB, 5, cycles);
+        assert_lda(cpu, 0xAB, 5, cycles);
     }
 
     #[test]
     fn test_lda_indirect_x_loads_value_from_memory() {
-        let (mut cpu, mut bus) = setup_tests();
+        let mut system = setup_tests();
+        let (cpu, mut bus) = system.split_mut();
 
         bus.write(cpu.registers.pc, 0xa1);
         bus.write(cpu.registers.pc + 1, 0x34);
@@ -266,14 +278,15 @@ mod tests {
 
         cpu.registers.x_reg = 0x10;
 
-        let cycles = indirect_x(&mut cpu, &mut bus);
+        let cycles = indirect_x(cpu, &mut bus);
 
-        assert_lda(&cpu, 0xAB, 6, cycles);
+        assert_lda(cpu, 0xAB, 6, cycles);
     }
 
     #[test]
     fn test_lda_indirect_x_wraps_zero_page_address() {
-        let (mut cpu, mut bus) = setup_tests();
+        let mut system = setup_tests();
+        let (cpu, mut bus) = system.split_mut();
 
         bus.write(cpu.registers.pc, 0xa1);
         bus.write(cpu.registers.pc + 1, 0xFE);
@@ -285,14 +298,15 @@ mod tests {
 
         cpu.registers.x_reg = 0x10;
 
-        let cycles = indirect_x(&mut cpu, &mut bus);
+        let cycles = indirect_x(cpu, &mut bus);
 
-        assert_lda(&cpu, 0xAB, 6, cycles);
+        assert_lda(cpu, 0xAB, 6, cycles);
     }
 
     #[test]
     fn test_lda_indirect_y_loads_value_without_page_crossing() {
-        let (mut cpu, mut bus) = setup_tests();
+        let mut system = setup_tests();
+        let (cpu, mut bus) = system.split_mut();
 
         bus.write(cpu.registers.pc, 0xb1);
         bus.write(cpu.registers.pc + 1, 0x34);
@@ -304,14 +318,15 @@ mod tests {
 
         cpu.registers.y_reg = 0x10;
 
-        let cycles = indirect_y(&mut cpu, &mut bus);
+        let cycles = indirect_y(cpu, &mut bus);
 
-        assert_lda(&cpu, 0xAB, 5, cycles);
+        assert_lda(cpu, 0xAB, 5, cycles);
     }
 
     #[test]
     fn test_lda_indirect_y_adds_extra_cycle_on_page_cross() {
-        let (mut cpu, mut bus) = setup_tests();
+        let mut system = setup_tests();
+        let (cpu, mut bus) = system.split_mut();
 
         bus.write(cpu.registers.pc, 0xb1);
         bus.write(cpu.registers.pc + 1, 0x0E);
@@ -323,8 +338,8 @@ mod tests {
 
         cpu.registers.y_reg = 0x20;
 
-        let cycles = indirect_y(&mut cpu, &mut bus);
+        let cycles = indirect_y(cpu, &mut bus);
 
-        assert_lda(&cpu, 0xAB, 6, cycles);
+        assert_lda(cpu, 0xAB, 6, cycles);
     }
 }

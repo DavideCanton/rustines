@@ -4,7 +4,7 @@ use std::{
 };
 
 use crate::{
-    MirroringType,
+    MirroringType, System,
     arch::{
         bus::Bus,
         cpu::Cpu,
@@ -62,9 +62,9 @@ pub fn dump_pattern_tables(mapper: &dyn Mapper, scale: usize, save_file: bool) -
     buf
 }
 
-pub fn debug_dump_nametables(bus: &Bus) {
-    let mapper: &dyn Mapper = bus.mapper_ref();
-    let ppu = bus.ppu();
+pub fn debug_dump_nametables(system: &System) {
+    let mapper: &dyn Mapper = system.mapper_ref();
+    let ppu = system.ppu();
 
     for (nt, base) in [0x2000, 0x2400, 0x2800, 0x2C00].iter().enumerate() {
         println!("\n=== DUMP NAMETABLE {nt} (0x{base:04X}) ===");
@@ -90,9 +90,9 @@ pub fn debug_dump_nametables(bus: &Bus) {
     }
 }
 
-pub fn debug_dump_attribute_tables(bus: &Bus) {
-    let mapper: &dyn Mapper = bus.mapper_ref();
-    let ppu = bus.ppu();
+pub fn debug_dump_attribute_tables(system: &System) {
+    let mapper: &dyn Mapper = system.mapper_ref();
+    let ppu = system.ppu();
     let mode = mapper.mirroring_mode();
 
     let at0_physical = mirror_nametable_addr(0x23C0, mode) as u16;
@@ -128,9 +128,9 @@ pub fn debug_dump_attribute_tables(bus: &Bus) {
     }
 }
 
-pub fn debug_dump_palette(bus: &Bus) {
+pub fn debug_dump_palette(system: &System) {
     println!("=== DUMP PALETTE ===");
-    for (i, color) in bus.ppu().palette_table().iter().enumerate() {
+    for (i, color) in system.ppu().palette_table().iter().enumerate() {
         print!("{:02X} ", color);
         if (i + 1) % 4 == 0 {
             print!("| ");
@@ -174,7 +174,8 @@ fn format_sprite_bytes(bytes: &[u8]) -> String {
         .join("-")
 }
 
-pub fn debug_dump_state(bus: &Bus, cpu: &Cpu) {
+pub fn debug_dump_state(system: &System) {
+    let cpu = system.cpu();
     // CPU
     println!("--- CPU ---");
     println!("A = {:#04X}", cpu.registers.a_reg);
@@ -197,7 +198,7 @@ pub fn debug_dump_state(bus: &Bus, cpu: &Cpu) {
     );
     // PPU
     println!("--- PPU ---");
-    let ppu = bus.ppu();
+    let ppu = system.ppu();
     println!("PPUCTRL = {:?}", ppu.state.ctrl);
     println!("PPUMASK = {:?}", ppu.state.mask);
     println!("PPUSTATUS = {:?}", ppu.state.status);

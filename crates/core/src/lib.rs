@@ -9,7 +9,7 @@ pub mod utils;
 
 pub use arch::{
     apu::Apu,
-    bus::{Bus, Controller2},
+    bus::Controller2,
     controller::{NesController, NesKey},
     cpu::Cpu,
     debug_utils,
@@ -20,6 +20,7 @@ pub use arch::{
     },
     ppu::Ppu,
     rom_structs::{INesHeader, MirroringType, NesRom},
+    system::System,
 };
 pub use audio::{AudioOutput, AudioOutputBox, NoAudio};
 pub use loaders::{loader::Loader, loaders_factory::decode_loader};

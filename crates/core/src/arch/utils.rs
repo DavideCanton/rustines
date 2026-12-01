@@ -1,6 +1,6 @@
 use crate::{MementoReadable, MementoWriteable};
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug)]
 pub struct Flag(bool);
 
 impl Flag {
@@ -9,8 +9,8 @@ impl Flag {
         self.0
     }
 
-    pub fn set(&mut self) {
-        self.0 = true;
+    pub fn set(&mut self, value: bool) {
+        self.0 = value;
     }
 
     pub fn is_enabled(&self) -> bool {

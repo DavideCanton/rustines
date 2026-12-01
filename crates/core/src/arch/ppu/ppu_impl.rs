@@ -378,10 +378,11 @@ impl Ppu {
             }
             2..=64 => {
                 if cycle.is_multiple_of(2) {
-                    // secondary oam initialization, copy 0xFF every even cycle and increase
-                    // secondary oam address
-                    self.state.secondary_oam[self.state.secondary_oam_addr as usize] = 0xFF;
-                    self.state.secondary_oam_addr += 1;
+                    // secondary oam initialization, copy 0xFF every even cycle
+                    // use cycle to determine the index, so if rendering is enabled mid scanline
+                    // we clear only the remaining secondary oam slots
+                    let index = (cycle - 2) >> 1;
+                    self.state.secondary_oam[index as usize] = 0xFF;
                 }
                 if cycle == 64 {
                     // end clearing phase, start searching

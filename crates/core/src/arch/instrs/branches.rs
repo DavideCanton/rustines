@@ -62,7 +62,8 @@ mod tests {
 
     #[test]
     fn test_bcc_ok() {
-        let (mut cpu, mut bus) = setup_tests();
+        let mut system = setup_tests();
+        let (cpu, mut bus) = system.split_mut();
 
         {
             bus.write(cpu.registers.pc, 0x90);
@@ -74,7 +75,7 @@ mod tests {
         cpu.registers.pc += 1;
         let old_pc = cpu.registers.pc;
 
-        let cycles = bcc(&mut cpu, &mut bus);
+        let cycles = bcc(cpu, &mut bus);
 
         assert_eq!(3, cycles);
 
@@ -84,7 +85,8 @@ mod tests {
 
     #[test]
     fn test_bcc_no() {
-        let (mut cpu, mut bus) = setup_tests();
+        let mut system = setup_tests();
+        let (cpu, mut bus) = system.split_mut();
 
         {
             bus.write(cpu.registers.pc, 0x90);
@@ -96,7 +98,7 @@ mod tests {
         cpu.registers.pc += 1;
         let old_pc = cpu.registers.pc;
 
-        let cycles = bcc(&mut cpu, &mut bus);
+        let cycles = bcc(cpu, &mut bus);
 
         assert_eq!(2, cycles);
 
@@ -106,7 +108,8 @@ mod tests {
 
     #[test]
     fn test_bcs_ok() {
-        let (mut cpu, mut bus) = setup_tests();
+        let mut system = setup_tests();
+        let (cpu, mut bus) = system.split_mut();
 
         {
             bus.write(cpu.registers.pc, 0x90);
@@ -118,7 +121,7 @@ mod tests {
         cpu.registers.pc += 1;
         let old_pc = cpu.registers.pc;
 
-        let cycles = bcs(&mut cpu, &mut bus);
+        let cycles = bcs(cpu, &mut bus);
 
         assert_eq!(3, cycles);
 
@@ -128,7 +131,8 @@ mod tests {
 
     #[test]
     fn test_bcs_no() {
-        let (mut cpu, mut bus) = setup_tests();
+        let mut system = setup_tests();
+        let (cpu, mut bus) = system.split_mut();
 
         {
             bus.write(cpu.registers.pc, 0x90);
@@ -140,7 +144,7 @@ mod tests {
         cpu.registers.pc += 1;
         let old_pc = cpu.registers.pc;
 
-        let cycles = bcs(&mut cpu, &mut bus);
+        let cycles = bcs(cpu, &mut bus);
 
         assert_eq!(2, cycles);
 

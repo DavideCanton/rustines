@@ -66,11 +66,57 @@ impl Mixer {
         &mut self.dmc_flag
     }
 
-    pub fn enable_all(&mut self) {
-        self.pulse1_flag.set();
-        self.pulse2_flag.set();
-        self.triangle_flag.set();
-        self.noise_flag.set();
-        self.dmc_flag.set();
+    pub fn muted(&self) -> bool {
+        let flags = [
+            &self.pulse1_flag,
+            &self.pulse2_flag,
+            &self.triangle_flag,
+            &self.noise_flag,
+            &self.dmc_flag,
+        ];
+        flags.iter().all(|f| !f.is_enabled())
+    }
+
+    pub fn toggle_all(&mut self) -> bool {
+        // enable if all are disabled, disable if all are enabled
+        let enable = self.muted();
+
+        for f in [
+            &mut self.pulse1_flag,
+            &mut self.pulse2_flag,
+            &mut self.triangle_flag,
+            &mut self.noise_flag,
+            &mut self.dmc_flag,
+        ] {
+            f.set(enable);
+        }
+
+        enable
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::arch::apu::mixer::Mixer;
+
+    #[test]
+    fn test_toggle_all() {
+        let mut mixer = Mixer::default();
+        assert!(!mixer.muted());
+
+        mixer.toggle_all();
+        assert!(mixer.muted());
+
+        mixer.toggle_all();
+        assert!(!mixer.muted());
+
+        mixer.toggle_all();
+        assert!(mixer.muted());
+
+        mixer.pulse1().toggle();
+        assert!(!mixer.muted());
+
+        mixer.toggle_all();
+        assert!(mixer.muted());
     }
 }

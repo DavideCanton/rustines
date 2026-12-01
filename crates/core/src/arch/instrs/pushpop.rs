@@ -38,12 +38,13 @@ mod tests {
 
     #[test]
     fn test_pha() {
-        let (mut cpu, mut bus) = setup_tests();
+        let mut system = setup_tests();
+        let (cpu, mut bus) = system.split_mut();
 
         cpu.registers.a_reg = 0xAB;
         let old_sp = cpu.registers.sp;
 
-        let cycles = pha(&mut cpu, &mut bus);
+        let cycles = pha(cpu, &mut bus);
 
         assert_eq!(3, cycles);
 
@@ -56,7 +57,8 @@ mod tests {
 
     #[test]
     fn test_php_1() {
-        let (mut cpu, mut bus) = setup_tests();
+        let mut system = setup_tests();
+        let (cpu, mut bus) = system.split_mut();
         let old_sp = cpu.registers.sp;
 
         cpu.registers.set_c(true);
@@ -66,7 +68,7 @@ mod tests {
         cpu.registers.set_d(true);
         cpu.registers.set_i(true);
 
-        let cycles = php(&mut cpu, &mut bus);
+        let cycles = php(cpu, &mut bus);
 
         assert_eq!(3, cycles);
 
@@ -79,7 +81,8 @@ mod tests {
 
     #[test]
     fn test_php_0() {
-        let (mut cpu, mut bus) = setup_tests();
+        let mut system = setup_tests();
+        let (cpu, mut bus) = system.split_mut();
         let old_sp = cpu.registers.sp;
 
         cpu.registers.set_c(false);
@@ -89,7 +92,7 @@ mod tests {
         cpu.registers.set_d(false);
         cpu.registers.set_i(false);
 
-        let cycles = php(&mut cpu, &mut bus);
+        let cycles = php(cpu, &mut bus);
 
         assert_eq!(3, cycles);
 
@@ -102,7 +105,8 @@ mod tests {
 
     #[test]
     fn test_php_alt() {
-        let (mut cpu, mut bus) = setup_tests();
+        let mut system = setup_tests();
+        let (cpu, mut bus) = system.split_mut();
         let old_sp = cpu.registers.sp;
 
         cpu.registers.set_n(true);
@@ -112,7 +116,7 @@ mod tests {
         cpu.registers.set_z(true);
         cpu.registers.set_c(false);
 
-        let cycles = php(&mut cpu, &mut bus);
+        let cycles = php(cpu, &mut bus);
 
         assert_eq!(3, cycles);
 
@@ -125,12 +129,13 @@ mod tests {
 
     #[test]
     fn test_pla() {
-        let (mut cpu, mut bus) = setup_tests();
+        let mut system = setup_tests();
+        let (cpu, mut bus) = system.split_mut();
         let old_sp = cpu.registers.sp;
 
         cpu.push8(&mut bus, 0xAB);
 
-        let cycles = pla(&mut cpu, &mut bus);
+        let cycles = pla(cpu, &mut bus);
 
         assert_eq!(4, cycles);
 
@@ -143,12 +148,13 @@ mod tests {
 
     #[test]
     fn test_plp1() {
-        let (mut cpu, mut bus) = setup_tests();
+        let mut system = setup_tests();
+        let (cpu, mut bus) = system.split_mut();
         let old_sp = cpu.registers.sp;
 
         cpu.push8(&mut bus, 0xFF);
 
-        let cycles = plp(&mut cpu, &mut bus);
+        let cycles = plp(cpu, &mut bus);
 
         assert_eq!(4, cycles);
 
@@ -165,12 +171,13 @@ mod tests {
 
     #[test]
     fn test_plp0() {
-        let (mut cpu, mut bus) = setup_tests();
+        let mut system = setup_tests();
+        let (cpu, mut bus) = system.split_mut();
         let old_sp = cpu.registers.sp;
 
         cpu.push8(&mut bus, 0x00);
 
-        let cycles = plp(&mut cpu, &mut bus);
+        let cycles = plp(cpu, &mut bus);
 
         assert_eq!(4, cycles);
 
@@ -187,12 +194,13 @@ mod tests {
 
     #[test]
     fn test_plp_alt() {
-        let (mut cpu, mut bus) = setup_tests();
+        let mut system = setup_tests();
+        let (cpu, mut bus) = system.split_mut();
         let old_sp = cpu.registers.sp;
 
         cpu.push8(&mut bus, 0xAA);
 
-        let cycles = plp(&mut cpu, &mut bus);
+        let cycles = plp(cpu, &mut bus);
 
         assert_eq!(4, cycles);
 
