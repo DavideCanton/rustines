@@ -108,8 +108,8 @@ The central interconnect that owns the PPU, APU, and Mapper. It routes all memor
 
 - **CPU access**: `read()`, `write()`, `peek()` methods
 - **PPU access**: VRAM reads/writes through the Mapper
-- **APU access**: Register reads/writes at $4000-$4017
-- **Controller access**: Joypad state at $4016-$4017
+- **APU access**: Register reads/writes at `$4000`-`$4017`
+- **Controller access**: Joypad state at `$4016`-`$4017`
 - **Internal cycles**: Burns 3 PPU cycles + 1 APU cycle per CPU cycle
 
 ### PPU
@@ -198,11 +198,11 @@ The `System` struct at every tick splits itself into two mutable parts: a `&mut 
 
 3. **CPU ↔ Bus**: The CPU reads instructions and data from, and writes data to, the Bus. Each CPU cycle may burn additional cycles for internal operations.
 
-4. **Bus ↔ PPU**: The Bus routes PPU register accesses ($2000-$3FFF) and VRAM operations. The PPU also triggers NMIs to the CPU.
+4. **Bus ↔ PPU**: The Bus routes PPU register accesses (`$2000`-`$3FFF`) and VRAM operations. The PPU also triggers NMIs to the CPU.
 
-5. **Bus ↔ APU**: The Bus routes APU register accesses ($4000-$4017). The APU can trigger IRQs through the DMC channel or frame counter.
+5. **Bus ↔ APU**: The Bus routes APU register accesses (`$4000`-`$4017`). The APU can trigger IRQs through the DMC channel or frame counter.
 
-6. **Bus ↔ Mapper**: The Bus delegates all memory accesses above $6000 to the Mapper. The Mapper handles PRG ROM/RAM banking and CHR ROM/RAM mapping.
+6. **Bus ↔ Mapper**: The Bus delegates all memory accesses above `$6000` to the Mapper. The Mapper handles PRG ROM/RAM banking and CHR ROM/RAM mapping.
 
 7. **PPU → Renderer**: The PPU calls the Renderer trait for each pixel during the visible scanline period.
 
