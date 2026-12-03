@@ -20,7 +20,7 @@ use crate::{
         rom_structs::MirroringType,
     },
     utils::bit_utils::{BitCount as BC, BitIndex as BI, BitManip},
-    video::{VideoOutput, VideoOutputBox},
+    video::VideoOutput,
 };
 use log::trace;
 use rustines_macro::Memento;
@@ -35,13 +35,13 @@ enum RenderType {
 
 const OPEN_BUS_DECAY_FRAMES: u8 = 25;
 
-/// The complete state of the Picture Processing Unit (PPU).
+/// The Picture Processing Unit (PPU) hardware emulator.
 ///
-/// This struct contains all the registers, memory, and internal state
-/// required to simulate the PPU's behavior, including background data,
-/// sprite data, and scroll registers.
+/// This struct provides the high-level interface for interacting with the PPU,
+/// including resetting the state, managing NMI requests, and advancing the
+/// simulation through the `tick` method.
 #[derive(Memento)]
-pub struct PpuState {
+pub struct Ppu {
     #[memento]
     nametables: [u8; 2048],
     #[memento]
@@ -127,8 +127,12 @@ pub struct PpuState {
     debug_render_background_enabled: Flag,
 }
 
-impl PpuState {
-    /// Creates a new, default `PpuState`.
+const ZAPPER_LIGHT_PERSISTENCE: usize = 26 * 341;
+const ZAPPER_SENSOR_RADIUS: usize = 4;
+const ZAPPER_LIGHT_THRESHOLD: u32 = 128;
+
+impl Ppu {
+    /// Creates a new `Ppu`.
     pub fn new() -> Self {
         Self {
             nametables: [0; 2048],
@@ -178,150 +182,108 @@ impl PpuState {
             debug_render_sprites_enabled: Flag::from(true),
         }
     }
-}
-
-/// The Picture Processing Unit (PPU) hardware emulator.
-///
-/// This struct provides the high-level interface for interacting with the PPU,
-/// including resetting the state, managing NMI requests, and advancing the
-/// simulation through the `tick` method.
-#[derive(Memento)]
-pub struct Ppu {
-    #[memento(fill)]
-    pub(crate) state: PpuState,
-    video: VideoOutputBox,
-}
-
-const ZAPPER_LIGHT_PERSISTENCE: usize = 26 * 341;
-const ZAPPER_SENSOR_RADIUS: usize = 4;
-const ZAPPER_LIGHT_THRESHOLD: u32 = 128;
-
-impl Ppu {
-    /// Creates a new `Ppu` with the given `video`.
-    pub fn new(video: VideoOutputBox) -> Self {
-        Self {
-            state: PpuState::new(),
-            video,
-        }
-    }
-
-    /// Resets the PPU state to its default values.
-    pub fn reset(&mut self) {
-        self.state = PpuState::new();
-    }
 
     /// Consumes the pending NMI request and returns whether one was requested.
     pub fn take_nmi_requested(&mut self) -> bool {
-        mem::replace(&mut self.state.nmi_request, false)
+        mem::replace(&mut self.nmi_request, false)
     }
 
     /// Clears the pending NMI request.
     pub fn clear_nmi(&mut self) {
-        self.state.nmi_request = false;
+        self.nmi_request = false;
     }
 
     /// Returns the current frame number.
     pub fn current_frame(&self) -> u64 {
-        self.state.frame
+        self.frame
     }
 
     /// Returns true if the current frame is ready.
     pub fn frame_ready(&self) -> bool {
-        self.state.frame_ready
+        self.frame_ready
     }
 
     /// Clears the frame ready flag.
     pub fn clear_frame_ready(&mut self) {
-        self.state.frame_ready = false;
+        self.frame_ready = false;
     }
 
     /// Enables or disables PPU tracing.
     pub fn enable_tracing(&mut self, tracing_enabled: bool) {
-        self.state.tracing_enabled = tracing_enabled;
-    }
-
-    /// Returns a reference to the PPU's `VideoOutput`.
-    pub fn video(&self) -> &dyn VideoOutput {
-        self.video.as_ref()
-    }
-
-    /// Returns a mutable reference to the PPU's `VideoOutput`.
-    pub fn video_mut(&mut self) -> &mut dyn VideoOutput {
-        self.video.as_mut()
+        self.tracing_enabled = tracing_enabled;
     }
 
     /// Sets the Zapper's position.
     pub fn set_zapper_position(&mut self, position: Option<(usize, usize)>) {
-        if self.state.zapper_position != position {
-            self.state.zapper_light_timer = 0;
+        if self.zapper_position != position {
+            self.zapper_light_timer = 0;
         }
-        self.state.zapper_position = position;
+        self.zapper_position = position;
     }
 
     /// Returns true if Zapper light was recently detected.
     pub fn zapper_light_detected(&self) -> bool {
-        self.state.zapper_light_timer > 0
+        self.zapper_light_timer > 0
     }
 
     /// Returns a reference to the PPU's palette table.
     pub fn palette_table(&self) -> &[u8; 32] {
-        &self.state.palette_table
+        &self.palette_table
     }
 
     /// Returns true if the current scanline is the prerender one (-1)
     fn is_prerender_scanline(&self) -> bool {
-        self.state.scanline == -1
+        self.scanline == -1
     }
 
     /// Returns true if the current scanline is between 0 and 239
     fn is_visible_scanline(&self) -> bool {
-        (0..=239).contains(&self.state.scanline)
+        (0..=239).contains(&self.scanline)
     }
 
     /// Returns true if the current cycle is between 1 and 256
     fn is_visible_cycle(&self) -> bool {
-        (1..=256).contains(&self.state.cycle)
+        (1..=256).contains(&self.cycle)
     }
 
     /// Returns the maximum number of cycles for the current scanline.
     fn max_cycles_for_current_scanline(&self) -> u16 {
         // the prerender scanline skips the last cycle on odd frames
-        let skip_last = self.is_prerender_scanline()
-            && self.state.mask.rendering_enabled()
-            && self.state.is_odd_frame;
+        let skip_last =
+            self.is_prerender_scanline() && self.mask.rendering_enabled() && self.is_odd_frame;
         let offset = if skip_last { 0 } else { 1 };
         340 + offset
     }
 
     /// Advances the PPU simulation by one cycle.
-    pub fn tick(&mut self, mapper: &mut dyn Mapper) {
-        self.state.zapper_light_timer = self.state.zapper_light_timer.saturating_sub(1);
-        let rendering_enabled = self.state.mask.rendering_enabled();
+    pub fn tick(&mut self, mapper: &mut dyn Mapper, video: &mut dyn VideoOutput) {
+        self.zapper_light_timer = self.zapper_light_timer.saturating_sub(1);
+        let rendering_enabled = self.mask.rendering_enabled();
 
         let is_prerender_scanline = self.is_prerender_scanline();
         let is_visible_scanline = self.is_visible_scanline();
 
         // the ppu always emits the dot before updating the registers
         if is_visible_scanline && self.is_visible_cycle() {
-            self.render_pixel(mapper);
+            self.render_pixel(mapper, video);
         }
 
-        let cycle = self.state.cycle;
+        let cycle = self.cycle;
 
         if is_visible_scanline || is_prerender_scanline {
             // in the prerender scanline, second cycle, the vblank is cleared along with other
             // flags
             if is_prerender_scanline && cycle == 1 {
-                self.state.status.set_vblank_started(false);
-                self.state.status.set_sprite_zero_hit(false);
-                self.state.status.set_sprite_overflow(false);
+                self.status.set_vblank_started(false);
+                self.status.set_sprite_zero_hit(false);
+                self.status.set_sprite_overflow(false);
             }
 
             if rendering_enabled {
                 // every cycle, the shifters must be updated so that the next write writes
                 // the correct bit
                 if (2..=257).contains(&cycle) || (322..=337).contains(&cycle) {
-                    self.state.bg_data.update_shifters();
+                    self.bg_data.update_shifters();
                 }
 
                 if self.is_visible_cycle() || (321..=336).contains(&cycle) {
@@ -349,15 +311,15 @@ impl Ppu {
         }
 
         // VBlank is ALWAYS set at scanline 241, cycle 1
-        if self.state.scanline == 241 && self.state.cycle == 1 {
-            if !self.state.suppress_vblank {
-                self.state.status.set_vblank_started(true);
-                if self.state.ctrl.vblank_nmi_enable() {
-                    self.state.nmi_request = true;
+        if self.scanline == 241 && self.cycle == 1 {
+            if !self.suppress_vblank {
+                self.status.set_vblank_started(true);
+                if self.ctrl.vblank_nmi_enable() {
+                    self.nmi_request = true;
                 }
             }
 
-            self.state.suppress_vblank = false;
+            self.suppress_vblank = false;
         }
 
         self.increase_cycle();
@@ -365,16 +327,16 @@ impl Ppu {
 
     /// Performs sprite evaluation for the current cycle.
     fn do_sprite_evaluation(&mut self, mapper: &mut dyn Mapper) {
-        let cycle = self.state.cycle;
+        let cycle = self.cycle;
 
         match cycle {
             1 => {
                 // start clearing secondary oam at cycle 1
-                self.state.secondary_oam_addr = 0;
-                self.state.sprite_zero_next = false;
-                self.state.oam_end = false;
-                self.state.secondary_oam_full = false;
-                self.state.sprite_in_range.fill(false);
+                self.secondary_oam_addr = 0;
+                self.sprite_zero_next = false;
+                self.oam_end = false;
+                self.secondary_oam_full = false;
+                self.sprite_in_range.fill(false);
             }
             2..=64 => {
                 if cycle.is_multiple_of(2) {
@@ -382,23 +344,23 @@ impl Ppu {
                     // use cycle to determine the index, so if rendering is enabled mid scanline
                     // we clear only the remaining secondary oam slots
                     let index = (cycle - 2) >> 1;
-                    self.state.secondary_oam[index as usize] = 0xFF;
+                    self.secondary_oam[index as usize] = 0xFF;
                 }
                 if cycle == 64 {
                     // end clearing phase, start searching
-                    self.state.secondary_oam_addr = 0;
+                    self.secondary_oam_addr = 0;
                 }
             }
             65..=256 => {
                 if !cycle.is_multiple_of(2) {
-                    self.state.oam_data_latch = self.state.oam_data[self.state.oam_addr as usize];
+                    self.oam_data_latch = self.oam_data[self.oam_addr as usize];
                 } else {
-                    if self.state.to_copy > 0 {
+                    if self.to_copy > 0 {
                         self.copy_sprite_byte();
-                        self.state.to_copy -= 1;
+                        self.to_copy -= 1;
                     } else {
                         if self.search_next_sprite() {
-                            self.state.to_copy = 3;
+                            self.to_copy = 3;
                         }
                     }
                 }
@@ -410,10 +372,10 @@ impl Ppu {
                     self.fill_sprite_data(sprite_idx, mapper);
                 }
                 if !cycle.is_multiple_of(2) {
-                    self.state.sprite_zero_current = self.state.sprite_zero_next;
+                    self.sprite_zero_current = self.sprite_zero_next;
                 }
                 // clear oamaddr every cycle
-                self.state.oam_addr = 0;
+                self.oam_addr = 0;
             }
             _ => {}
         }
@@ -421,17 +383,16 @@ impl Ppu {
 
     /// Copies a single byte of sprite data to the secondary OAM.
     fn copy_sprite_byte(&mut self) {
-        let mut m = self.state.oam_addr & 0x3;
-        let mut n = self.state.oam_addr >> 2;
+        let mut m = self.oam_addr & 0x3;
+        let mut n = self.oam_addr >> 2;
 
-        if !self.state.secondary_oam_full {
-            self.state.secondary_oam[self.state.secondary_oam_addr as usize] =
-                self.state.oam_data_latch;
+        if !self.secondary_oam_full {
+            self.secondary_oam[self.secondary_oam_addr as usize] = self.oam_data_latch;
             self.incr_sec_oam_addr();
             (m, n) = self.incr(m, n);
         }
 
-        self.state.oam_addr = (n << 2) | m;
+        self.oam_addr = (n << 2) | m;
     }
 
     /// Increments the OAM address components.
@@ -448,38 +409,38 @@ impl Ppu {
     fn incr_n(&mut self, mut n: u8) -> u8 {
         n = (n + 1) & 0x3F;
         if n == 0 {
-            self.state.oam_end = true;
+            self.oam_end = true;
         }
         n
     }
 
     /// Searches for the next sprite in the OAM data.
     fn search_next_sprite(&mut self) -> bool {
-        debug_assert!(self.state.cycle.is_multiple_of(2));
+        debug_assert!(self.cycle.is_multiple_of(2));
 
-        if self.state.oam_end {
+        if self.oam_end {
             return false;
         }
 
-        let oam_value = self.state.oam_data_latch;
+        let oam_value = self.oam_data_latch;
         let mut found = false;
 
-        let mut m = self.state.oam_addr & 0x3;
-        let mut n = self.state.oam_addr >> 2;
+        let mut m = self.oam_addr & 0x3;
+        let mut n = self.oam_addr >> 2;
 
-        if !self.state.secondary_oam_full {
-            self.state.secondary_oam[self.state.secondary_oam_addr as usize] = oam_value;
+        if !self.secondary_oam_full {
+            self.secondary_oam[self.secondary_oam_addr as usize] = oam_value;
         }
         if self.is_sprite_in_range_y(oam_value) {
-            if self.state.secondary_oam_full {
-                self.state.status.set_sprite_overflow(true);
+            if self.secondary_oam_full {
+                self.status.set_sprite_overflow(true);
             } else {
                 found = true;
-                self.state.sprite_in_range[(self.state.secondary_oam_addr >> 2) as usize] = true;
+                self.sprite_in_range[(self.secondary_oam_addr >> 2) as usize] = true;
                 // sprite zero is hit only if it's in range at cycle 66 (i.e. it's the first)
                 // and only on visible scanlines. If this is the 239, the next is not visible
-                if self.state.cycle == 66 && self.state.scanline < 239 {
-                    self.state.sprite_zero_next = true;
+                if self.cycle == 66 && self.scanline < 239 {
+                    self.sprite_zero_next = true;
                 }
                 (m, n) = self.incr(m, n);
                 self.incr_sec_oam_addr();
@@ -489,66 +450,65 @@ impl Ppu {
             m = 0;
         }
 
-        self.state.oam_addr = (n << 2) | m;
+        self.oam_addr = (n << 2) | m;
 
         found
     }
 
     /// Increments the secondary OAM address.
     fn incr_sec_oam_addr(&mut self) {
-        self.state.secondary_oam_addr += 1;
-        if self.state.secondary_oam_addr == 32 {
-            self.state.secondary_oam_full = true;
-            self.state.secondary_oam_addr = 0;
+        self.secondary_oam_addr += 1;
+        if self.secondary_oam_addr == 32 {
+            self.secondary_oam_full = true;
+            self.secondary_oam_addr = 0;
         }
     }
 
     /// Checks if a sprite's Y position is within the current scanline range.
     fn is_sprite_in_range_y(&self, value: u8) -> bool {
         let sprite_y = value as i16;
-        let sprite_height = self.state.ctrl.sprite_height() as i16;
-        self.state.scanline >= sprite_y && self.state.scanline < sprite_y + sprite_height
+        let sprite_height = self.ctrl.sprite_height() as i16;
+        self.scanline >= sprite_y && self.scanline < sprite_y + sprite_height
     }
 
     /// Loads background data based on the current cycle.
     fn cycle_load_data(&mut self, mapper: &mut dyn Mapper) {
-        match self.state.cycle % 8 {
+        match self.cycle % 8 {
             // cycles 1-2: load nametable data
             2 => {
-                let nt_address = 0x2000 | (self.state.v_reg.0 & 0x0FFF);
-                self.state.bg_data.latch_nt = self.vram_read(nt_address, mapper);
+                let nt_address = 0x2000 | (self.v_reg.0 & 0x0FFF);
+                self.bg_data.latch_nt = self.vram_read(nt_address, mapper);
             }
             // cycles 3-4: load attribute table data
             4 => {
                 let at_address = 0x23C0
-                    | ((self.state.v_reg.nametable_select() as u16) << 10)
-                    | (((self.state.v_reg.coarse_y() as u16) >> 2) & 0x07) << 3
-                    | (((self.state.v_reg.coarse_x() as u16) >> 2) & 0x07);
+                    | ((self.v_reg.nametable_select() as u16) << 10)
+                    | (((self.v_reg.coarse_y() as u16) >> 2) & 0x07) << 3
+                    | (((self.v_reg.coarse_x() as u16) >> 2) & 0x07);
                 let attribute = self.vram_read(at_address, mapper);
 
-                let coarse_x = self.state.v_reg.coarse_x();
-                let coarse_y = self.state.v_reg.coarse_y();
+                let coarse_x = self.v_reg.coarse_x();
+                let coarse_y = self.v_reg.coarse_y();
                 let shift = ((coarse_y & 0x02) << 1) | (coarse_x & 0x02);
-                self.state.bg_data.latch_at = (attribute >> shift) & 0x03;
+                self.bg_data.latch_at = (attribute >> shift) & 0x03;
             }
             // cycles 5-6: load bg low part
             6 => {
-                let fine_y = self.state.v_reg.fine_y() as u16;
-                let table_select = self.state.ctrl.bg_pattern_table() as u16;
-                let address =
-                    (table_select << 12) | ((self.state.bg_data.latch_nt as u16) << 4) | fine_y;
-                self.state.bg_data.latch_pl = self.vram_read(address, mapper);
+                let fine_y = self.v_reg.fine_y() as u16;
+                let table_select = self.ctrl.bg_pattern_table() as u16;
+                let address = (table_select << 12) | ((self.bg_data.latch_nt as u16) << 4) | fine_y;
+                self.bg_data.latch_pl = self.vram_read(address, mapper);
             }
             // cycles 7-8: load bg high part, then transfer everything in the shifters
             // then increment vram x scroll
             0 => {
-                let end_y = self.state.v_reg.fine_y() as u16;
+                let end_y = self.v_reg.fine_y() as u16;
 
-                let table_select = self.state.ctrl.bg_pattern_table() as u16;
+                let table_select = self.ctrl.bg_pattern_table() as u16;
                 let address =
-                    (table_select << 12) | ((self.state.bg_data.latch_nt as u16) << 4) | end_y | 8;
-                self.state.bg_data.latch_ph = self.vram_read(address, mapper);
-                self.state.bg_data.load_shifters();
+                    (table_select << 12) | ((self.bg_data.latch_nt as u16) << 4) | end_y | 8;
+                self.bg_data.latch_ph = self.vram_read(address, mapper);
+                self.bg_data.load_shifters();
                 self.increment_vram_address_x();
             }
             _ => {}
@@ -557,36 +517,34 @@ impl Ppu {
 
     /// Transfers the X scroll register to the V-register.
     fn transfer_scroll_x(&mut self) {
-        self.state.v_reg.set_unused(false);
-        self.state.v_reg.set_coarse_x(self.state.t_reg.coarse_x());
-        self.state
-            .v_reg
-            .set_nametable_select_x(self.state.t_reg.nametable_select_x());
+        self.v_reg.set_unused(false);
+        self.v_reg.set_coarse_x(self.t_reg.coarse_x());
+        self.v_reg
+            .set_nametable_select_x(self.t_reg.nametable_select_x());
     }
 
     /// Transfers the Y scroll register to the V-register.
     fn transfer_scroll_y(&mut self) {
-        self.state.v_reg.set_unused(false);
-        self.state.v_reg.set_coarse_y(self.state.t_reg.coarse_y());
-        self.state
-            .v_reg
-            .set_nametable_select_y(self.state.t_reg.nametable_select_y());
-        self.state.v_reg.set_fine_y(self.state.t_reg.fine_y());
+        self.v_reg.set_unused(false);
+        self.v_reg.set_coarse_y(self.t_reg.coarse_y());
+        self.v_reg
+            .set_nametable_select_y(self.t_reg.nametable_select_y());
+        self.v_reg.set_fine_y(self.t_reg.fine_y());
     }
 
     /// Increments the PPU cycle and manages scanline/frame transitions.
     fn increase_cycle(&mut self) {
-        self.state.cycle += 1;
+        self.cycle += 1;
 
-        if self.state.cycle >= self.max_cycles_for_current_scanline() {
-            self.state.cycle = 0;
-            self.state.scanline += 1;
+        if self.cycle >= self.max_cycles_for_current_scanline() {
+            self.cycle = 0;
+            self.scanline += 1;
 
-            if self.state.scanline == 261 {
-                self.state.scanline = -1;
-                self.state.frame_ready = true;
-                self.state.frame += 1;
-                self.state.is_odd_frame = !self.state.is_odd_frame;
+            if self.scanline == 261 {
+                self.scanline = -1;
+                self.frame_ready = true;
+                self.frame += 1;
+                self.is_odd_frame = !self.is_odd_frame;
                 self.handle_open_bus_decay();
             }
         }
@@ -594,76 +552,70 @@ impl Ppu {
 
     /// Handles the decay of the open bus value.
     fn handle_open_bus_decay(&mut self) {
-        if self.state.open_bus_decay_timer > 0 {
-            self.state.open_bus_decay_timer -= 1;
-            if self.state.open_bus_decay_timer == 0 {
-                self.state.open_bus_value = 0;
+        if self.open_bus_decay_timer > 0 {
+            self.open_bus_decay_timer -= 1;
+            if self.open_bus_decay_timer == 0 {
+                self.open_bus_value = 0;
             }
         }
     }
 
     /// Writes a value to a PPU register.
     pub fn cpu_write(&mut self, reg_index: u8, value: u8, mapper: &mut dyn Mapper) {
-        if self.state.tracing_enabled {
+        if self.tracing_enabled {
             trace!("PPU CPU WRITE {reg_index:04X} <- {value:04X}");
         }
         self.write_open_bus(value);
         match reg_index {
             0 => {
-                let old_nmi_enable = self.state.ctrl.vblank_nmi_enable();
+                let old_nmi_enable = self.ctrl.vblank_nmi_enable();
 
                 let ctrl = PpuCtrl(value);
-                self.state.ctrl = ctrl;
-                self.state.t_reg.set_nametable_select(value & 0x03);
+                self.ctrl = ctrl;
+                self.t_reg.set_nametable_select(value & 0x03);
 
-                if !old_nmi_enable
-                    && self.state.ctrl.vblank_nmi_enable()
-                    && self.state.status.vblank_started()
+                if !old_nmi_enable && self.ctrl.vblank_nmi_enable() && self.status.vblank_started()
                 {
-                    self.state.nmi_request = true;
+                    self.nmi_request = true;
                 }
             }
             1 => {
-                self.state.mask = PpuMask(value);
+                self.mask = PpuMask(value);
             }
             2 => {}
             3 => {
-                self.state.oam_addr = value;
+                self.oam_addr = value;
             }
             4 => {
-                self.state.oam_data[self.state.oam_addr as usize] = value;
-                self.state.oam_addr = self.state.oam_addr.wrapping_add(1);
+                self.oam_data[self.oam_addr as usize] = value;
+                self.oam_addr = self.oam_addr.wrapping_add(1);
             }
             5 => {
-                if self.state.w_toggle {
-                    self.state.t_reg.set_scroll_y(value);
+                if self.w_toggle {
+                    self.t_reg.set_scroll_y(value);
                 } else {
-                    self.state.x_reg = value & 0x7;
-                    self.state.t_reg.set_scroll_x(value);
+                    self.x_reg = value & 0x7;
+                    self.t_reg.set_scroll_x(value);
                 }
-                self.state.w_toggle = !self.state.w_toggle;
+                self.w_toggle = !self.w_toggle;
             }
             6 => {
-                if self.state.w_toggle {
-                    self.state.t_reg.set_address_low(value);
+                if self.w_toggle {
+                    self.t_reg.set_address_low(value);
                     // TODO delay this?
-                    self.state.v_reg = self.state.t_reg;
+                    self.v_reg = self.t_reg;
                 } else {
-                    self.state.t_reg.set_address_high(value);
+                    self.t_reg.set_address_high(value);
                 }
-                self.state.w_toggle = !self.state.w_toggle;
+                self.w_toggle = !self.w_toggle;
             }
             7 => {
-                let current_addr = self.state.v_reg.address();
+                let current_addr = self.v_reg.address();
 
                 self.vram_write(current_addr, value, mapper);
 
-                let increment = if self.state.ctrl.vram_address_incr() {
-                    32
-                } else {
-                    1
-                };
-                self.state.v_reg.increment_address(increment);
+                let increment = if self.ctrl.vram_address_incr() { 32 } else { 1 };
+                self.v_reg.increment_address(increment);
             }
             _ => unreachable!(),
         }
@@ -671,8 +623,8 @@ impl Ppu {
 
     /// Writes a value to the open bus.
     fn write_open_bus(&mut self, value: u8) {
-        self.state.open_bus_value = value;
-        self.state.open_bus_decay_timer = OPEN_BUS_DECAY_FRAMES;
+        self.open_bus_value = value;
+        self.open_bus_decay_timer = OPEN_BUS_DECAY_FRAMES;
     }
 
     /// Reads a value from a PPU register.
@@ -681,63 +633,59 @@ impl Ppu {
             2 => {
                 let mut data = self.status_bits_shadow();
 
-                if self.state.scanline == 241 {
+                if self.scanline == 241 {
                     // in this case the read happens before the vblank is actually set, so force
                     // it to false
-                    if self.state.cycle == 1 {
+                    if self.cycle == 1 {
                         data = data.set_bit(BI::_7, false);
                     }
                     // reading $2002 at this scanline skips the vblank for this frame
-                    if self.state.cycle <= 1 {
-                        self.state.suppress_vblank = true;
+                    if self.cycle <= 1 {
+                        self.suppress_vblank = true;
                     }
                 } else {
-                    if !(1..=3).contains(&self.state.cycle) {
-                        self.state.nmi_request = false;
+                    if !(1..=3).contains(&self.cycle) {
+                        self.nmi_request = false;
                     }
                 }
 
-                self.state.status.set_vblank_started(false);
-                self.state.w_toggle = false;
+                self.status.set_vblank_started(false);
+                self.w_toggle = false;
 
                 self.write_open_bus(data);
                 data
             }
             4 => {
-                if self.state.mask.rendering_enabled() && (2..=64).contains(&self.state.cycle) {
+                if self.mask.rendering_enabled() && (2..=64).contains(&self.cycle) {
                     0xFF
                 } else {
-                    self.state.oam_data[self.state.oam_addr as usize]
+                    self.oam_data[self.oam_addr as usize]
                 }
             }
             7 => {
                 let mut data = self.vram_buffer_shadow(mapper);
 
-                let current_addr = self.state.v_reg.address();
+                let current_addr = self.v_reg.address();
 
                 // when reading through $2007, buffer the nametable at addr - 0x1000
                 if current_addr >= 0x3F00 {
                     // when reading palette data, the upper two bits of the open bus are preserved
-                    data = (data & 0x3F) | (self.state.open_bus_value & 0xC0);
-                    self.state.data_buffer = self.vram_read(current_addr - 0x1000, mapper);
+                    data = (data & 0x3F) | (self.open_bus_value & 0xC0);
+                    self.data_buffer = self.vram_read(current_addr - 0x1000, mapper);
                 } else {
-                    self.state.data_buffer = self.vram_read(current_addr, mapper);
+                    self.data_buffer = self.vram_read(current_addr, mapper);
                 }
 
-                let increment = if self.state.ctrl.vram_address_incr() {
-                    32
-                } else {
-                    1
-                };
+                let increment = if self.ctrl.vram_address_incr() { 32 } else { 1 };
 
-                self.state.v_reg.increment_address(increment);
+                self.v_reg.increment_address(increment);
                 self.write_open_bus(data);
                 data
             }
-            _ => self.state.open_bus_value,
+            _ => self.open_bus_value,
         };
 
-        if self.state.tracing_enabled {
+        if self.tracing_enabled {
             trace!("PPU CPU READ {reg_index:04X} -> {ret:04X}");
         }
 
@@ -754,16 +702,16 @@ impl Ppu {
             0x0000..=0x1FFF => mapper.fetch_ppu(resolved_addr),
             0x2000..=0x3EFF => {
                 let idx = mirror_nametable_addr(resolved_addr, mapper.mirroring_mode());
-                self.state.nametables[idx]
+                self.nametables[idx]
             }
             0x3F00..=0x3FFF => {
                 let palette_addr = normalize_palette_address(resolved_addr);
-                self.state.palette_table[palette_addr]
+                self.palette_table[palette_addr]
             }
             _ => 0,
         };
 
-        if self.state.tracing_enabled {
+        if self.tracing_enabled {
             trace!("PPU VRAM READ {resolved_addr:04X}({orig_addr:04X}) -> {ret:04X}");
         }
 
@@ -775,7 +723,7 @@ impl Ppu {
         let orig_addr = addr;
         addr &= 0x3FFF;
 
-        if self.state.tracing_enabled {
+        if self.tracing_enabled {
             trace!("PPU VRAM WRITE {addr:04X}({orig_addr:04X}) <- {value:04X}");
         }
 
@@ -785,39 +733,39 @@ impl Ppu {
             }
             0x2000..=0x3EFF => {
                 let idx = mirror_nametable_addr(addr, mapper.mirroring_mode());
-                self.state.nametables[idx] = value;
+                self.nametables[idx] = value;
             }
             0x3F00..=0x3FFF => {
                 let palette_addr = normalize_palette_address(addr);
-                self.state.palette_table[palette_addr] = value;
+                self.palette_table[palette_addr] = value;
             }
             _ => unreachable!(),
         }
     }
 
     /// Renders a single pixel at the current scanline and cycle.
-    fn render_pixel(&mut self, mapper: &dyn Mapper) {
-        let x_pos = (self.state.cycle - 1) as usize;
-        let y_pos = self.state.scanline as usize;
+    fn render_pixel(&mut self, mapper: &dyn Mapper, video: &mut dyn VideoOutput) {
+        let x_pos = (self.cycle - 1) as usize;
+        let y_pos = self.scanline as usize;
 
-        let valid_bg_x = x_pos >= 8 || self.state.mask.show_background_leftmost();
+        let valid_bg_x = x_pos >= 8 || self.mask.show_background_leftmost();
 
-        let (bg_pixel, bg_palette) = if self.state.mask.show_background() && valid_bg_x {
-            let bit_mux = 0x8000 >> self.state.x_reg;
-            self.state.bg_data.get_pixel_palette(bit_mux)
+        let (bg_pixel, bg_palette) = if self.mask.show_background() && valid_bg_x {
+            let bit_mux = 0x8000 >> self.x_reg;
+            self.bg_data.get_pixel_palette(bit_mux)
         } else {
             (0, 0)
         };
 
-        let valid_sprite_x = x_pos >= 8 || self.state.mask.show_sprites_leftmost();
+        let valid_sprite_x = x_pos >= 8 || self.mask.show_sprites_leftmost();
 
         let mut sprite_pixel = 0;
         let mut sprite_palette = 0;
         let mut sprite_behind = false;
         let mut sprite_zero = false;
 
-        if self.state.mask.show_sprites() {
-            for (i, sprite) in self.state.sprite_shifters.iter_mut().enumerate() {
+        if self.mask.show_sprites() {
+            for (i, sprite) in self.sprite_shifters.iter_mut().enumerate() {
                 if !sprite.reached_x() {
                     sprite.dec_x();
                 } else {
@@ -838,15 +786,15 @@ impl Ppu {
             (0, _) => RenderType::Sprite,
             (_, 0) => RenderType::Background,
             _ => {
-                if self.state.sprite_zero_current && sprite_zero {
-                    let left_allowed = self.state.mask.show_background_leftmost()
-                        && self.state.mask.show_sprites_leftmost();
+                if self.sprite_zero_current && sprite_zero {
+                    let left_allowed =
+                        self.mask.show_background_leftmost() && self.mask.show_sprites_leftmost();
 
                     let clip_left = if !left_allowed { x_pos < 8 } else { false };
 
                     // zero hit cannot happen on X=255
-                    if self.state.mask.rendering_enabled() && !clip_left && x_pos < 255 {
-                        self.state.status.set_sprite_zero_hit(true);
+                    if self.mask.rendering_enabled() && !clip_left && x_pos < 255 {
+                        self.status.set_sprite_zero_hit(true);
                     }
                 }
 
@@ -859,10 +807,10 @@ impl Ppu {
         };
 
         let (palette, pixel) = match render_type {
-            RenderType::Background if self.state.debug_render_background_enabled.is_enabled() => {
+            RenderType::Background if self.debug_render_background_enabled.is_enabled() => {
                 (bg_palette, bg_pixel)
             }
-            RenderType::Sprite if self.state.debug_render_sprites_enabled.is_enabled() => {
+            RenderType::Sprite if self.debug_render_sprites_enabled.is_enabled() => {
                 (sprite_palette, sprite_pixel)
             }
             _ => (0, 0),
@@ -871,24 +819,24 @@ impl Ppu {
         let palette_addr = compute_palette_vram_address(palette, pixel);
         let color_index = self.vram_read(palette_addr, mapper);
 
-        let rgb_color = read_palette_by_color_id(&self.state.mask, color_index);
+        let rgb_color = read_palette_by_color_id(&self.mask, color_index);
 
-        let zapper_hit = self.state.zapper_position.is_some_and(|(x, y)| {
+        let zapper_hit = self.zapper_position.is_some_and(|(x, y)| {
             x_pos.abs_diff(x) <= ZAPPER_SENSOR_RADIUS
                 && y_pos.abs_diff(y) <= ZAPPER_SENSOR_RADIUS
                 && is_zapper_light(rgb_color)
         });
         if zapper_hit {
-            self.state.zapper_light_timer = ZAPPER_LIGHT_PERSISTENCE;
+            self.zapper_light_timer = ZAPPER_LIGHT_PERSISTENCE;
         }
 
-        self.video.render_pixel(x_pos, y_pos, rgb_color);
+        video.render_pixel(x_pos, y_pos, rgb_color);
     }
 
     /// Fills the sprite shifters with data for a given sprite index.
     fn fill_sprite_data(&mut self, sprite_idx: usize, mapper: &mut dyn Mapper) {
         let addr = sprite_idx * 4;
-        let oam_sprite = OamSprite::from_bytes(&self.state.secondary_oam[addr..addr + 4]);
+        let oam_sprite = OamSprite::from_bytes(&self.secondary_oam[addr..addr + 4]);
 
         let tile_index = oam_sprite.tile;
         let attributes = oam_sprite.attr;
@@ -896,17 +844,17 @@ impl Ppu {
         let flip_vertical = attributes.vertical_flip();
         let flip_horizontal = attributes.horizontal_flip();
 
-        let mut sprite_row = self.state.scanline - (oam_sprite.y as i16);
+        let mut sprite_row = self.scanline - (oam_sprite.y as i16);
 
         if flip_vertical {
-            let sprite_height = self.state.ctrl.sprite_height() as i16;
+            let sprite_height = self.ctrl.sprite_height() as i16;
             sprite_row = (sprite_height - 1) - sprite_row;
         }
 
         let mut sprite_row = sprite_row as u16;
 
         let (table_base, actual_tile) = {
-            if self.state.ctrl.sprite_size() {
+            if self.ctrl.sprite_size() {
                 let table_base = ((tile_index & 0x01) as u16) << 12;
                 let mut actual_tile = (tile_index & 0xFE) as u16;
 
@@ -916,7 +864,7 @@ impl Ppu {
                 }
                 (table_base, actual_tile)
             } else {
-                let table_base = if self.state.ctrl.sprite_pattern_table() {
+                let table_base = if self.ctrl.sprite_pattern_table() {
                     0x1000
                 } else {
                     0
@@ -935,50 +883,50 @@ impl Ppu {
             hi_shifter = hi_shifter.reverse_bits();
         }
 
-        if !self.state.sprite_in_range[sprite_idx] {
+        if !self.sprite_in_range[sprite_idx] {
             lo_shifter = 0;
             hi_shifter = 0;
         }
 
         // load the shifters only if the next scanline is visible, to avoid rendering of scanline
         // 240 on scanline 0
-        if self.state.scanline < 239 {
-            self.state.sprite_shifters[sprite_idx].load(oam_sprite, lo_shifter, hi_shifter);
+        if self.scanline < 239 {
+            self.sprite_shifters[sprite_idx].load(oam_sprite, lo_shifter, hi_shifter);
         }
     }
 
     /// Increments the VRAM X address.
     fn increment_vram_address_x(&mut self) {
-        let coarse_x = self.state.v_reg.coarse_x();
+        let coarse_x = self.v_reg.coarse_x();
         if coarse_x == 0x1F {
             // in this case, wraps the last 5 bits to 0
-            self.state.v_reg.set_coarse_x(0);
+            self.v_reg.set_coarse_x(0);
             // switch the horizontal nametable
-            self.state.v_reg.switch_nametable_x();
+            self.v_reg.switch_nametable_x();
         } else {
             // increments the x part, that are the last 5 bits
-            self.state.v_reg.set_coarse_x(coarse_x + 1);
+            self.v_reg.set_coarse_x(coarse_x + 1);
         }
     }
 
     /// Increments the VRAM Y address.
     fn increment_vram_address_y(&mut self) {
-        let fine_y = self.state.v_reg.fine_y();
+        let fine_y = self.v_reg.fine_y();
         if fine_y < 7 {
             // if the y part is not maxed, simply increment it
-            self.state.v_reg.set_fine_y(fine_y + 1);
+            self.v_reg.set_fine_y(fine_y + 1);
         } else {
             // in this case, wrap the y bits to 0
-            self.state.v_reg.set_fine_y(0);
+            self.v_reg.set_fine_y(0);
 
             // compute coarse y
-            let mut y = self.state.v_reg.coarse_y();
+            let mut y = self.v_reg.coarse_y();
 
             if y == 29 {
                 // clear coarse y
                 y = 0;
                 // switch the vertical nametable
-                self.state.v_reg.switch_nametable_y();
+                self.v_reg.switch_nametable_y();
             } else if y == 31 {
                 // clear coarse y without switching
                 y = 0;
@@ -988,43 +936,49 @@ impl Ppu {
             }
 
             // put back coarse y
-            self.state.v_reg.set_coarse_y(y);
+            self.v_reg.set_coarse_y(y);
         }
     }
 
     /// Returns a reference to the OAM data.
     pub(crate) fn oam_data(&self) -> &[u8; 256] {
-        &self.state.oam_data
+        &self.oam_data
     }
 
     /// Returns a reference to the secondary OAM data.
     pub(crate) fn secondary_oam_data(&self) -> &[u8; 32] {
-        &self.state.secondary_oam
+        &self.secondary_oam
     }
 
     /// Returns a shadow of the status bits, combining some bits from status and some from open bus.
     pub(crate) fn status_bits_shadow(&self) -> u8 {
-        (self.state.status.0 & 0b1110_0000) | (self.state.open_bus_value & 0b0001_1111)
+        (self.status.0 & 0b1110_0000) | (self.open_bus_value & 0b0001_1111)
     }
 
     /// Returns a shadow of the VRAM buffer.
     pub(crate) fn vram_buffer_shadow(&self, mapper: &dyn Mapper) -> u8 {
-        let current_addr = self.state.v_reg.address();
+        let current_addr = self.v_reg.address();
         if current_addr >= 0x3F00 {
             self.vram_read(current_addr, mapper)
         } else {
-            self.state.data_buffer
+            self.data_buffer
         }
     }
 
     /// Toggles the debug rendering of sprites.
     pub fn toggle_sprite_render(&mut self) -> bool {
-        self.state.debug_render_sprites_enabled.toggle()
+        self.debug_render_sprites_enabled.toggle()
     }
 
     /// Toggles the debug rendering of backgrounds.
     pub fn toggle_background_render(&mut self) -> bool {
-        self.state.debug_render_background_enabled.toggle()
+        self.debug_render_background_enabled.toggle()
+    }
+}
+
+impl Default for Ppu {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
@@ -1180,8 +1134,7 @@ mod tests {
 
     #[test]
     fn test_sequence() {
-        let video = NoVideo;
-        let mut ppu = Ppu::new(Box::new(video));
+        let mut ppu = Ppu::new();
 
         ppu.state.t_reg = PpuScrollRegister(0b0111_1111_1111_1111);
         ppu.state.v_reg = PpuScrollRegister(0b0111_1111_1111_1111);
@@ -1235,7 +1188,7 @@ mod tests {
 
     #[test]
     fn vram_scroll_increments_wrap_coarse_coordinates_and_toggle_nametables() {
-        let mut ppu = Ppu::new(Box::new(NoVideo));
+        let mut ppu = Ppu::new();
         ppu.state.v_reg.set_coarse_x(0x1F);
         ppu.state.v_reg.set_coarse_y(29);
         ppu.state.v_reg.set_nametable_select(1);
@@ -1261,7 +1214,8 @@ mod tests {
 
     #[test]
     fn sprite_evaluation_copies_in_range_sprites_and_skips_empty_slots() {
-        let mut ppu = Ppu::new(Box::new(NoVideo));
+        let mut ppu = Ppu::new();
+        let video = NoVideo;
         let mut mapper = FakeMapper;
 
         ppu.state.scanline = 10;
@@ -1270,13 +1224,13 @@ mod tests {
         ppu.state.oam_data[4..8].copy_from_slice(&[8, 0x2A, 0x80, 0x34]);
 
         for _ in 0..=256 {
-            ppu.tick(&mut mapper);
+            ppu.tick(&mut mapper, &mut video);
         }
 
         assert_eq!(&ppu.state.secondary_oam[..4], &[8, 0x2A, 0x80, 0x34]);
 
         for _ in 257..=320 {
-            ppu.tick(&mut mapper);
+            ppu.tick(&mut mapper, &mut video);
         }
 
         assert_eq!(ppu.state.sprite_shifters[0].x, 0x34);
@@ -1284,7 +1238,8 @@ mod tests {
 
     #[test]
     fn sprite_evaluation_flags_overflow_on_ninth_sprite() {
-        let mut ppu = Ppu::new(Box::new(NoVideo));
+        let mut ppu = Ppu::new();
+        let video = NoVideo;
         let mut mapper = FakeMapper;
 
         ppu.state.mask = PpuMask(0x10);
@@ -1295,7 +1250,7 @@ mod tests {
         }
 
         for _ in 0..=256 {
-            ppu.tick(&mut mapper);
+            ppu.tick(&mut mapper, &mut video);
         }
 
         assert!(ppu.state.status.sprite_overflow());

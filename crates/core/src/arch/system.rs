@@ -1,13 +1,36 @@
 use rustines_macro::Memento;
 
 use crate::{
-    Apu, AudioOutputBox, Controller2, Cpu, Mapper, MapperBox, MementoReadable, MementoReader,
-    MementoResult, MementoWriteable, MementoWriter, NesController, Ppu, VideoOutput,
+    Apu, AudioOutput, AudioOutputBox, Controller2, Cpu, Mapper, MapperBox, MementoReadable,
+    MementoReader, MementoResult, MementoWriteable, MementoWriter, NesController, Ppu, VideoOutput,
     VideoOutputBox,
     arch::{bus::Bus, zapper::Zapper},
 };
 
 pub type NesRam = [u8; 2048];
+
+pub struct Output {
+    video: VideoOutputBox,
+    audio: AudioOutputBox,
+}
+
+impl Output {
+    pub fn new(video: VideoOutputBox, audio: AudioOutputBox) -> Self {
+        Self { video, audio }
+    }
+
+    pub fn video(&self) -> &dyn VideoOutput {
+        self.video.as_ref()
+    }
+
+    pub fn video_mut(&mut self) -> &mut dyn VideoOutput {
+        self.video.as_mut()
+    }
+
+    pub(crate) fn audio_mut(&mut self) -> &mut dyn AudioOutput {
+        self.audio.as_mut()
+    }
+}
 
 #[derive(Memento)]
 pub struct System {
@@ -37,27 +60,24 @@ pub struct System {
     dmc_dma_state: DmcDmaState,
 }
 
-impl System {
-    pub fn new(
-        video: VideoOutputBox,
-        audio: AudioOutputBox,
-        mapper: MapperBox,
-        use_zapper: bool,
-    ) -> Self {
-        let controller2 = if use_zapper {
-            Controller2::zapper()
-        } else {
-            Controller2::nes_controller()
-        };
+fn create_controller_2(use_zapper: bool) -> Controller2 {
+    if use_zapper {
+        Controller2::zapper()
+    } else {
+        Controller2::nes_controller()
+    }
+}
 
+impl System {
+    pub fn new(audio_sample_rate: u64, mapper: MapperBox, use_zapper: bool) -> Self {
         Self {
             cpu: Cpu::new(),
             nes_ram: [0; 2048],
-            ppu: Ppu::new(video),
-            apu: Apu::new(audio),
+            ppu: Ppu::new(),
+            apu: Apu::new(audio_sample_rate),
             mapper,
             controller1: NesController::new(1),
-            controller2,
+            controller2: create_controller_2(use_zapper),
             cycles_cnt: 0,
             total_cycles: 0,
             tracing_enabled: false,
@@ -68,13 +88,13 @@ impl System {
     }
 
     pub fn reset(&mut self) {
-        self.cpu.reset();
+        self.cpu = Cpu::new();
         self.nes_ram.fill(0);
-        self.ppu.reset();
-        self.apu.reset();
+        self.ppu = Ppu::new();
+        self.apu = Apu::new(self.apu.sample_rate());
         self.mapper.reset();
-        self.controller1.reset();
-        self.controller2.reset();
+        self.controller1 = NesController::new(1);
+        self.controller2 = create_controller_2(matches!(self.controller2, Controller2::Zapper(..)));
         self.open_bus_value = 0;
         self.cycles_cnt = 0;
         self.total_cycles = 0;
@@ -82,8 +102,8 @@ impl System {
         self.dmc_dma_state = DmcDmaState::NotRunning;
     }
 
-    pub fn tick(&mut self) -> bool {
-        let (cpu, bus) = self.split_mut();
+    pub fn tick(&mut self, output: &mut Output) -> bool {
+        let (cpu, bus) = self.split_mut(output);
         cpu.tick(bus);
 
         self.ppu.frame_ready()
@@ -95,7 +115,7 @@ impl System {
         self.ppu.enable_tracing(value);
     }
 
-    pub fn split_mut<'s>(&'s mut self) -> (&'s mut Cpu, Bus<'s>) {
+    pub fn split_mut<'s>(&'s mut self, output: &'s mut Output) -> (&'s mut Cpu, Bus<'s>) {
         let bus = Bus::new(
             &mut self.nes_ram,
             &mut self.ppu,
@@ -107,6 +127,7 @@ impl System {
             &mut self.total_cycles,
             &mut self.oam_dma_state,
             &mut self.dmc_dma_state,
+            output,
             self.tracing_enabled,
         );
 
@@ -163,18 +184,6 @@ impl System {
 
     pub fn clear_frame_ready(&mut self) {
         self.ppu.clear_frame_ready();
-    }
-
-    pub fn video(&self) -> &dyn VideoOutput {
-        self.ppu().video()
-    }
-
-    pub fn video_mut(&mut self) -> &mut dyn VideoOutput {
-        self.ppu_mut().video_mut()
-    }
-
-    pub fn draw(&mut self) {
-        self.video_mut().draw();
     }
 
     pub fn set_prg_ram(&mut self, decoded: &[u8]) {

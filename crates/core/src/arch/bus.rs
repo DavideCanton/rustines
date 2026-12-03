@@ -7,7 +7,7 @@ use crate::{
         controller::NesController,
         mappers::mapper::MapperBox,
         ppu::Ppu,
-        system::{DmcDmaState, NesRam, OamDmaState},
+        system::{DmcDmaState, NesRam, OamDmaState, Output},
         zapper::Zapper,
     },
     utils::bit_utils::to_u16,
@@ -26,13 +26,6 @@ impl Controller2 {
     pub fn zapper() -> Self {
         Controller2::Zapper(Zapper::new())
     }
-
-    pub fn reset(&mut self) {
-        match self {
-            Controller2::NesController(c) => c.reset(),
-            Controller2::Zapper(c) => c.reset(),
-        }
-    }
 }
 
 pub struct Bus<'a> {
@@ -48,6 +41,7 @@ pub struct Bus<'a> {
     dmc_dma_state: &'a mut DmcDmaState,
     cycles_cnt: usize,
     tracing_enabled: bool,
+    output: &'a mut Output,
 }
 
 impl<'a> Bus<'a> {
@@ -63,6 +57,7 @@ impl<'a> Bus<'a> {
         total_cycles: &'a mut usize,
         oam_dma_state: &'a mut OamDmaState,
         dmc_dma_state: &'a mut DmcDmaState,
+        output: &'a mut Output,
         tracing_enabled: bool,
     ) -> Self {
         Self {
@@ -75,9 +70,10 @@ impl<'a> Bus<'a> {
             open_bus_value,
             cycles_cnt: 0,
             total_cycles,
-            tracing_enabled,
             oam_dma_state,
             dmc_dma_state,
+            output,
+            tracing_enabled,
         }
     }
 
@@ -129,14 +125,14 @@ impl<'a> Bus<'a> {
             trace!("Advancing PPU x 3 AND APU x 1");
         }
         for _ in 0..3 {
-            self.ppu.tick(mapper);
+            self.ppu.tick(mapper, self.output.video_mut());
         }
 
         self.apu_tick();
     }
 
     fn apu_tick(&mut self) {
-        self.apu.tick();
+        self.apu.tick(self.output.audio_mut());
 
         let dmc = self.apu.dmc();
 

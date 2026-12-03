@@ -2,7 +2,7 @@ use std::{cell::RefCell, path::PathBuf, rc::Rc, sync::Arc};
 
 use gilrs::Gilrs;
 use log::{error, info, warn};
-use rustines_core as core;
+use rustines_core::{self as core, VideoOutputBox, arch::system::Output};
 use winit::{
     dpi::PhysicalSize,
     event::WindowEvent,
@@ -92,7 +92,7 @@ impl InitializingState {
 
     fn init_running(
         self,
-        video: core::VideoOutputBox,
+        video: VideoOutputBox,
         input_map: InputMap,
         main_window: Arc<Window>,
     ) -> Box<dyn State> {
@@ -114,7 +114,7 @@ impl InitializingState {
             &self.proxy,
         );
 
-        let mut system = core::System::new(video, audio, self.mapper, self.zapper);
+        let mut system = core::System::new(audio.sample_rate(), self.mapper, self.zapper);
 
         if self.trace_boot {
             system.enable_tracing(true);
@@ -145,6 +145,7 @@ impl InitializingState {
             proxy: self.proxy.clone(),
             platform: self.platform,
             gilrs: self.gilrs,
+            output: Output::new(video, audio),
         };
 
         Box::new(new_state)

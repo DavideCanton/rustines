@@ -2,7 +2,7 @@ use std::{collections::HashSet, fs::File, sync::Arc};
 
 use gilrs::{EventType, Gilrs};
 use log::{error, info, warn};
-use rustines_core::{self as core, MementoReadAndFill, MementoWriteable};
+use rustines_core::{self as core, MementoReadAndFill, MementoWriteable, arch::system::Output};
 use winit::{
     event::{ElementState, MouseButton, WindowEvent},
     event_loop::{ActiveEventLoop, ControlFlow},
@@ -57,6 +57,7 @@ pub struct RunningState {
 
     pub(crate) gilrs: Option<Gilrs>,
     pub(crate) platform: PlatformBox,
+    pub(crate) output: Output,
 }
 
 impl RunningState {
@@ -121,7 +122,7 @@ impl RunningState {
             };
             for _ in 0..frame_to_run {
                 self.update_counter.update();
-                while !self.system.tick() {
+                while !self.system.tick(&mut self.output) {
                     self.auto_ab.process_tick(self.system.controller1_mut());
 
                     // save if enough frames have passed
@@ -299,7 +300,7 @@ impl RunningState {
     }
 
     fn display_message(&mut self, msg: &str) {
-        self.system.video_mut().display_message(
+        self.output.video_mut().display_message(
             msg,
             C::MESSAGE_SECONDS,
             C::MESSAGE_FONT_SIZE,
@@ -342,7 +343,7 @@ impl RunningState {
 
             if self.main_window_helper.key_pressed(KeyCode::KeyF) {
                 let mut file = File::create("frame.ppm").expect("cannot create file");
-                self.system
+                self.output
                     .video()
                     .dump_frame(&mut file)
                     .expect("cannot dump frame");
@@ -430,7 +431,7 @@ impl State for RunningState {
                 self.accumulator += dt;
 
                 // Draw the current frame
-                self.system.draw();
+                self.output.video_mut().draw();
 
                 self.render_counter.update();
                 self.platform.set_title(
