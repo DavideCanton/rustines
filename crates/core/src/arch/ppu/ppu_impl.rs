@@ -19,8 +19,8 @@ use crate::{
         },
         rom_structs::MirroringType,
     },
-    renderer::{Renderer, RendererBox},
     utils::bit_utils::{BitCount as BC, BitIndex as BI, BitManip},
+    video::{VideoOutput, VideoOutputBox},
 };
 use log::trace;
 use rustines_macro::Memento;
@@ -189,7 +189,7 @@ impl PpuState {
 pub struct Ppu {
     #[memento(fill)]
     pub(crate) state: PpuState,
-    renderer: RendererBox,
+    video: VideoOutputBox,
 }
 
 const ZAPPER_LIGHT_PERSISTENCE: usize = 26 * 341;
@@ -197,11 +197,11 @@ const ZAPPER_SENSOR_RADIUS: usize = 4;
 const ZAPPER_LIGHT_THRESHOLD: u32 = 128;
 
 impl Ppu {
-    /// Creates a new `Ppu` with the given `renderer`.
-    pub fn new(renderer: RendererBox) -> Self {
+    /// Creates a new `Ppu` with the given `video`.
+    pub fn new(video: VideoOutputBox) -> Self {
         Self {
             state: PpuState::new(),
-            renderer,
+            video,
         }
     }
 
@@ -240,14 +240,14 @@ impl Ppu {
         self.state.tracing_enabled = tracing_enabled;
     }
 
-    /// Returns a reference to the PPU's `Renderer`.
-    pub fn renderer(&self) -> &dyn Renderer {
-        self.renderer.as_ref()
+    /// Returns a reference to the PPU's `VideoOutput`.
+    pub fn video(&self) -> &dyn VideoOutput {
+        self.video.as_ref()
     }
 
-    /// Returns a mutable reference to the PPU's `Renderer`.
-    pub fn renderer_mut(&mut self) -> &mut dyn Renderer {
-        self.renderer.as_mut()
+    /// Returns a mutable reference to the PPU's `VideoOutput`.
+    pub fn video_mut(&mut self) -> &mut dyn VideoOutput {
+        self.video.as_mut()
     }
 
     /// Sets the Zapper's position.
@@ -882,7 +882,7 @@ impl Ppu {
             self.state.zapper_light_timer = ZAPPER_LIGHT_PERSISTENCE;
         }
 
-        self.renderer.render_pixel(x_pos, y_pos, rgb_color);
+        self.video.render_pixel(x_pos, y_pos, rgb_color);
     }
 
     /// Fills the sprite shifters with data for a given sprite index.
@@ -1145,7 +1145,7 @@ mod tests {
     use rustines_macro::Memento;
 
     use super::{PpuMask, PpuScrollRegister};
-    use crate::{Mapper, MirroringType, NoopRenderer, Ppu, utils::named::Named};
+    use crate::{Mapper, MirroringType, NoVideo, Ppu, utils::named::Named};
 
     #[derive(Memento)]
     struct FakeMapper;
@@ -1180,8 +1180,8 @@ mod tests {
 
     #[test]
     fn test_sequence() {
-        let renderer = NoopRenderer;
-        let mut ppu = Ppu::new(Box::new(renderer));
+        let video = NoVideo;
+        let mut ppu = Ppu::new(Box::new(video));
 
         ppu.state.t_reg = PpuScrollRegister(0b0111_1111_1111_1111);
         ppu.state.v_reg = PpuScrollRegister(0b0111_1111_1111_1111);
@@ -1235,7 +1235,7 @@ mod tests {
 
     #[test]
     fn vram_scroll_increments_wrap_coarse_coordinates_and_toggle_nametables() {
-        let mut ppu = Ppu::new(Box::new(NoopRenderer));
+        let mut ppu = Ppu::new(Box::new(NoVideo));
         ppu.state.v_reg.set_coarse_x(0x1F);
         ppu.state.v_reg.set_coarse_y(29);
         ppu.state.v_reg.set_nametable_select(1);
@@ -1261,7 +1261,7 @@ mod tests {
 
     #[test]
     fn sprite_evaluation_copies_in_range_sprites_and_skips_empty_slots() {
-        let mut ppu = Ppu::new(Box::new(NoopRenderer));
+        let mut ppu = Ppu::new(Box::new(NoVideo));
         let mut mapper = FakeMapper;
 
         ppu.state.scanline = 10;
@@ -1284,7 +1284,7 @@ mod tests {
 
     #[test]
     fn sprite_evaluation_flags_overflow_on_ninth_sprite() {
-        let mut ppu = Ppu::new(Box::new(NoopRenderer));
+        let mut ppu = Ppu::new(Box::new(NoVideo));
         let mut mapper = FakeMapper;
 
         ppu.state.mask = PpuMask(0x10);

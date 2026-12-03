@@ -19,7 +19,7 @@ use crate::{
     fps_counter::FpsCounter,
     input::InputMap,
     pattern_window::PatternTableWindow,
-    platform::{PendingInputMap, PendingRenderer},
+    platform::{PendingInputMap, PendingVideoOutput},
     save_game::load_save_game,
     states::{RunningState, State, state::PlatformBox},
 };
@@ -35,7 +35,7 @@ pub struct InitializingState {
     proxy: AppEventLoopProxy,
     size: PhysicalSize<u32>,
     pending_window: Option<Arc<Window>>,
-    pending_renderer: PendingRenderer,
+    pending_video: PendingVideoOutput,
     pending_input_map: PendingInputMap,
     platform: PlatformBox,
     gilrs: Option<Gilrs>,
@@ -65,7 +65,7 @@ impl InitializingState {
             proxy,
             size: C::width_to_size(width),
             pending_window: None,
-            pending_renderer: Rc::new(RefCell::new(None)),
+            pending_video: Rc::new(RefCell::new(None)),
             pending_input_map: Rc::new(RefCell::new(None)),
             gilrs: Gilrs::new()
                 .inspect_err(|e| info!("Cannot initialize gilrs: {e:?}"))
@@ -92,7 +92,7 @@ impl InitializingState {
 
     fn init_running(
         self,
-        renderer: core::RendererBox,
+        video: core::VideoOutputBox,
         input_map: InputMap,
         main_window: Arc<Window>,
     ) -> Box<dyn State> {
@@ -114,7 +114,7 @@ impl InitializingState {
             &self.proxy,
         );
 
-        let mut system = core::System::new(renderer, audio, self.mapper, self.zapper);
+        let mut system = core::System::new(video, audio, self.mapper, self.zapper);
 
         if self.trace_boot {
             system.enable_tracing(true);
@@ -172,9 +172,9 @@ impl State for InitializingState {
 
         self.pending_window = Some(Arc::clone(&main_window));
 
-        self.platform.init_pending_renderer(
+        self.platform.init_pending_video(
             Arc::clone(&main_window),
-            Rc::clone(&self.pending_renderer),
+            Rc::clone(&self.pending_video),
             self.size,
         );
 
@@ -220,12 +220,12 @@ impl State for InitializingState {
     }
 
     fn about_to_wait(mut self: Box<Self>, _event_loop: &ActiveEventLoop) -> Box<dyn State> {
-        if self.pending_renderer.borrow().is_some() && self.pending_input_map.borrow().is_some() {
-            let renderer = self.pending_renderer.borrow_mut().take().unwrap();
+        if self.pending_video.borrow().is_some() && self.pending_input_map.borrow().is_some() {
+            let video = self.pending_video.borrow_mut().take().unwrap();
             let input_map = self.pending_input_map.borrow_mut().take().unwrap();
             let window = self.pending_window.take().unwrap();
 
-            self.init_running(renderer, input_map, window)
+            self.init_running(video, input_map, window)
         } else {
             self
         }

@@ -1,9 +1,9 @@
 use std::{cell::RefCell, fs, path::PathBuf, rc::Rc, sync::Arc};
 
 use log::info;
-use rustines_core::Renderer;
+use rustines_core::VideoOutput;
 use rustines_gui::{
-    AppEventLoopProxy, INNER_SIZE, PixelsRenderer, Platform, ReadEventConstructor,
+    AppEventLoopProxy, INNER_SIZE, PixelsVideoOutput, Platform, ReadEventConstructor,
     WriteEventConstructor, create_pixels,
 };
 use winit::{dpi::PhysicalSize, window::Window};
@@ -22,22 +22,22 @@ impl Platform for DesktopPlatform {
 
     fn init_window_hook(&self, _window: Arc<Window>, _size: PhysicalSize<u32>) {}
 
-    fn init_pending_renderer(
+    fn init_pending_video(
         &self,
         main_window: Arc<Window>,
-        pending_renderer: Rc<RefCell<Option<Box<dyn Renderer>>>>,
+        pending_video: Rc<RefCell<Option<Box<dyn VideoOutput>>>>,
         size: PhysicalSize<u32>,
     ) {
         let pixels =
             pollster::block_on(create_pixels(Arc::clone(&main_window), size, None)).unwrap();
 
-        let renderer = PixelsRenderer::new(
+        let video = PixelsVideoOutput::new(
             pixels,
             INNER_SIZE.width as usize,
             INNER_SIZE.height as usize,
         );
 
-        *pending_renderer.borrow_mut() = Some(Box::new(renderer));
+        *pending_video.borrow_mut() = Some(Box::new(video));
     }
 
     fn esc_pressed_enabled(&self) -> bool {

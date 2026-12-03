@@ -4,8 +4,8 @@ extern crate self as rustines_core;
 pub mod arch;
 pub mod audio;
 pub mod loaders;
-pub mod renderer;
 pub mod utils;
+pub mod video;
 
 pub use arch::{
     apu::Apu,
@@ -24,4 +24,4 @@ pub use arch::{
 };
 pub use audio::{AudioOutput, AudioOutputBox, NoAudio};
 pub use loaders::{loader::Loader, loaders_factory::decode_loader};
-pub use renderer::{MessageLocation, NoopRenderer, Renderer, RendererBox};
+pub use video::{MessageLocation, NoVideo, VideoOutput, VideoOutputBox};

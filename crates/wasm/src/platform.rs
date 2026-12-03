@@ -1,14 +1,12 @@
 use log::info;
 use rexie::{ObjectStore, Rexie, TransactionMode};
-use rustines_core::Renderer;
 use rustines_gui::{
-    AppEventLoopProxy, INNER_SIZE, Platform, ReadEventConstructor, WriteEventConstructor,
-    create_pixels,
+    AppEventLoopProxy, INNER_SIZE, PendingVideoOutput, Platform, ReadEventConstructor,
+    WriteEventConstructor, create_pixels,
 };
 use std::{
     cell::RefCell,
     path::{Path, PathBuf},
-    rc::Rc,
     sync::Arc,
 };
 use wasm_bindgen::JsValue;
@@ -17,7 +15,7 @@ use web_sys::{Element, js_sys::Uint8Array};
 use crate::constants::{
     CANVAS_ID, CANVAS_PARENT_ID, DB_NAME, RENDER_FPS_ID, STORE_NAME, UPDATE_FPS_ID,
 };
-use crate::renderer::WasmRenderer;
+use crate::video::WasmVideoOutput;
 use pixels::wgpu::TextureFormat;
 use winit::{dpi::PhysicalSize, platform::web::WindowExtWebSys, window::Window};
 
@@ -90,10 +88,10 @@ impl Platform for WasmPlatform {
         self.cache_elements();
     }
 
-    fn init_pending_renderer(
+    fn init_pending_video(
         &self,
         main_window: Arc<Window>,
-        pending_renderer: Rc<RefCell<Option<Box<dyn Renderer>>>>,
+        pending_video: PendingVideoOutput,
         size: PhysicalSize<u32>,
     ) {
         wasm_bindgen_futures::spawn_local(async move {
@@ -104,12 +102,12 @@ impl Platform for WasmPlatform {
             )
             .await
             .unwrap();
-            let renderer = WasmRenderer::new(
+            let video = WasmVideoOutput::new(
                 pixels,
                 INNER_SIZE.width as usize,
                 INNER_SIZE.height as usize,
             );
-            *pending_renderer.borrow_mut() = Some(Box::new(renderer));
+            *pending_video.borrow_mut() = Some(Box::new(video));
             main_window.request_redraw();
         });
     }

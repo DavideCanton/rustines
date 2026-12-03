@@ -1,22 +1,24 @@
 use std::{cell::RefCell, path::PathBuf, rc::Rc, sync::Arc};
 
-use rustines_core::Renderer;
+use rustines_core::VideoOutput;
 use winit::{dpi::PhysicalSize, window::Window};
 
 use crate::{AppEventLoopProxy, CustomEvents, input::InputMap};
 
-pub type PendingRenderer = Rc<RefCell<Option<Box<dyn Renderer>>>>;
-pub type PendingInputMap = Rc<RefCell<Option<InputMap>>>;
+type Pending<T> = Rc<RefCell<Option<T>>>;
+
+pub type PendingVideoOutput = Pending<Box<dyn VideoOutput>>;
+pub type PendingInputMap = Pending<InputMap>;
 pub type ReadEventConstructor<T> = Box<dyn FnOnce(Option<T>) -> CustomEvents>;
 pub type WriteEventConstructor = Box<dyn FnOnce(PathBuf, bool) -> CustomEvents>;
 
 pub trait Platform {
     fn set_title(&self, window: &Window, rom_name: &str, render_fps: f64, update_fps: f64);
     fn init_window_hook(&self, window: Arc<Window>, size: PhysicalSize<u32>);
-    fn init_pending_renderer(
+    fn init_pending_video(
         &self,
         main_window: Arc<Window>,
-        pending_renderer: PendingRenderer,
+        pending_video: PendingVideoOutput,
         size: PhysicalSize<u32>,
     );
     fn esc_pressed_enabled(&self) -> bool;

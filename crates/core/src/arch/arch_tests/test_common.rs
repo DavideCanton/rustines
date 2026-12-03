@@ -1,7 +1,7 @@
 use bytemuck::Zeroable;
 
 use crate::{
-    NoAudio, NoopRenderer, System,
+    NoAudio, NoVideo, System,
     arch::{
         mappers::mapper_factory::instantiate_mapper,
         rom_structs::{CHR_ROM_BANK_SIZE, HEADER, INesHeader, PRG_ROM_BANK_SIZE},
@@ -18,7 +18,7 @@ pub fn setup_tests() -> System {
     let mapper =
         instantiate_mapper(&header, vec![0; PRG_ROM_BANK_SIZE + CHR_ROM_BANK_SIZE]).unwrap();
 
-    let mut system = System::new(Box::new(NoopRenderer), Box::new(NoAudio), mapper, false);
+    let mut system = System::new(Box::new(NoVideo), Box::new(NoAudio), mapper, false);
 
     system.split_mut().0.registers.pc = 0x100;
 

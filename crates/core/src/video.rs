@@ -18,7 +18,7 @@ impl MessageLocation {
     }
 }
 
-pub trait Renderer {
+pub trait VideoOutput {
     fn render_pixel(&mut self, x: usize, y: usize, rgba: u32);
     fn draw(&mut self);
     fn dump_frame(&self, file: &mut File) -> io::Result<()>;
@@ -31,9 +31,9 @@ pub trait Renderer {
     );
 }
 
-pub struct NoopRenderer;
+pub struct NoVideo;
 
-impl Renderer for NoopRenderer {
+impl VideoOutput for NoVideo {
     fn render_pixel(&mut self, _x: usize, _y: usize, _rgba: u32) {}
     fn draw(&mut self) {}
     fn dump_frame(&self, _file: &mut File) -> io::Result<()> {
@@ -49,4 +49,4 @@ impl Renderer for NoopRenderer {
     }
 }
 
-pub type RendererBox = Box<dyn Renderer>;
+pub type VideoOutputBox = Box<dyn VideoOutput>;

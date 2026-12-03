@@ -2,7 +2,8 @@ use rustines_macro::Memento;
 
 use crate::{
     Apu, AudioOutputBox, Controller2, Cpu, Mapper, MapperBox, MementoReadable, MementoReader,
-    MementoResult, MementoWriteable, MementoWriter, NesController, Ppu, Renderer, RendererBox,
+    MementoResult, MementoWriteable, MementoWriter, NesController, Ppu, VideoOutput,
+    VideoOutputBox,
     arch::{bus::Bus, zapper::Zapper},
 };
 
@@ -38,7 +39,7 @@ pub struct System {
 
 impl System {
     pub fn new(
-        renderer: RendererBox,
+        video: VideoOutputBox,
         audio: AudioOutputBox,
         mapper: MapperBox,
         use_zapper: bool,
@@ -52,7 +53,7 @@ impl System {
         Self {
             cpu: Cpu::new(),
             nes_ram: [0; 2048],
-            ppu: Ppu::new(renderer),
+            ppu: Ppu::new(video),
             apu: Apu::new(audio),
             mapper,
             controller1: NesController::new(1),
@@ -164,16 +165,16 @@ impl System {
         self.ppu.clear_frame_ready();
     }
 
-    pub fn renderer(&self) -> &dyn Renderer {
-        self.ppu().renderer()
+    pub fn video(&self) -> &dyn VideoOutput {
+        self.ppu().video()
     }
 
-    pub fn renderer_mut(&mut self) -> &mut dyn Renderer {
-        self.ppu_mut().renderer_mut()
+    pub fn video_mut(&mut self) -> &mut dyn VideoOutput {
+        self.ppu_mut().video_mut()
     }
 
     pub fn draw(&mut self) {
-        self.renderer_mut().draw();
+        self.video_mut().draw();
     }
 
     pub fn set_prg_ram(&mut self, decoded: &[u8]) {

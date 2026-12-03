@@ -13,7 +13,7 @@ This document describes the relationships between the core components of the Rus
 | `PPU`         | `rustines_core` | Struct | Picture Processing Unit, handles graphics rendering      |
 | `APU`         | `rustines_core` | Struct | Audio Processing Unit, handles sound generation          |
 | `Mapper`      | `rustines_core` | Trait  | Memory mapper interface for different NES cartridges     |
-| `Renderer`    | `rustines_core` | Trait  | Rendering interface for pixel output                     |
+| `VideoOutput` | `rustines_core` | Trait  | Rendering interface for pixel output                     |
 | `AudioOutput` | `rustines_core` | Trait  | Audio output interface for sound playback                |
 
 ## Architecture Diagram
@@ -36,13 +36,13 @@ graph LR
 
     subgraph Traits["Traits"]
         MapperT["Mapper (trait)"]
-        Renderer["Renderer (trait)"]
+        VideoOutput["VideoOutput (trait)"]
         AudioOutput["AudioOutput (trait)"]
     end
 
     subgraph Implementations["Implementations"]
         MapperN["Mapper0..N"]
-        PixelsRenderer["PixelsRenderer"]
+        PixelsVideoOutput["PixelsVideoOutput"]
         CpalOutput["CpalOutput"]
     end
     
@@ -56,11 +56,11 @@ graph LR
     System -->|"owns"| Ctrl1
     System -->|"owns"| Ctrl2
 
-    PPU -->|"owns"| Renderer
+    PPU -->|"owns"| VideoOutput
     APU -->|"owns"| AudioOutput
 
     MapperT -->|"implemented by"| MapperN
-    Renderer -->|"implemented by"| PixelsRenderer
+    VideoOutput -->|"implemented by"| PixelsVideoOutput
     AudioOutput -->|"implemented by"| CpalOutput
 
     style App fill:#e1f5fe
@@ -69,7 +69,7 @@ graph LR
     style PPU fill:#fff9c4
     style APU fill:#fff9c4
     style MapperT fill:#e8f5e9
-    style Renderer fill:#e8f5e9
+    style VideoOutput fill:#e8f5e9
     style AudioOutput fill:#e8f5e9
 ```
 
@@ -119,7 +119,7 @@ The Picture Processing Unit that handles all graphics:
 - Renders backgrounds and sprites
 - Manages VRAM, OAM, and palettes
 - Processes scroll and control registers
-- Delegates pixel rendering to the `Renderer` trait
+- Delegates pixel rendering to the `VideoOutput` trait
 
 ### APU
 
@@ -139,7 +139,7 @@ A trait that handles cartridge-specific memory mapping:
 - `mirroring_mode()`: Nametable mirroring configuration
 - `irq_active()`: IRQ line status
 
-### Renderer
+### VideoOutput
 
 A trait for rendering pixels to the display:
 
@@ -160,8 +160,8 @@ A trait for audio output:
 
 ```mermaid
 flowchart LR
-    PPU["PPU"] -->|"render_pixel()"| Renderer["Renderer trait"]
-    Renderer -->|"implemented by"| Pixels["PixelsRenderer"]
+    PPU["PPU"] -->|"render_pixel()"| VideoOutput["VideoOutput trait"]
+    VideoOutput -->|"implemented by"| Pixels["PixelsVideoOutput"]
     Pixels -->|"renders to"| Window["winit Window"]
 ```
 
@@ -204,6 +204,6 @@ The `System` struct at every tick splits itself into two mutable parts: a `&mut 
 
 6. **Bus ↔ Mapper**: The Bus delegates all memory accesses above `$6000` to the Mapper. The Mapper handles PRG ROM/RAM banking and CHR ROM/RAM mapping.
 
-7. **PPU → Renderer**: The PPU calls the Renderer trait for each pixel during the visible scanline period.
+7. **PPU → VideoOutput**: The PPU calls the VideoOutput trait for each pixel during the visible scanline period.
 
 8. **APU → AudioOutput**: The APU pushes mixed and filtered audio samples to the AudioOutput trait at the configured sample rate.

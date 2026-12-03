@@ -1,17 +1,17 @@
 use pixels::Pixels;
-use rustines_core::{MessageLocation, Renderer};
-use rustines_gui::PixelsRenderer;
+use rustines_core::{MessageLocation, VideoOutput};
+use rustines_gui::PixelsVideoOutput;
 use std::{fs::File, io};
 
-pub struct WasmRenderer {
-    renderer: PixelsRenderer,
+pub struct WasmVideoOutput {
+    inner_video: PixelsVideoOutput,
     cache_color: Vec<u8>,
 }
 
-impl WasmRenderer {
+impl WasmVideoOutput {
     pub fn new(pixels: Pixels<'static>, width: usize, height: usize) -> Self {
         Self {
-            renderer: PixelsRenderer::new(pixels, width, height),
+            inner_video: PixelsVideoOutput::new(pixels, width, height),
             // cache color correction
             cache_color: (0u8..=255)
                 .into_iter()
@@ -26,17 +26,17 @@ impl WasmRenderer {
     }
 }
 
-impl Renderer for WasmRenderer {
+impl VideoOutput for WasmVideoOutput {
     #[inline(always)]
     fn render_pixel(&mut self, x: usize, y: usize, rgba: u32) {
         // apply color correction since colors on canvas are not rendered linearly
         let [r, g, b, a] = rgba.to_be_bytes();
         let rgba = u32::from_be_bytes([self.fix_color(r), self.fix_color(g), self.fix_color(b), a]);
-        self.renderer.render_pixel(x, y, rgba)
+        self.inner_video.render_pixel(x, y, rgba)
     }
 
     fn draw(&mut self) {
-        self.renderer.draw()
+        self.inner_video.draw()
     }
 
     fn dump_frame(&self, _file: &mut File) -> io::Result<()> {
@@ -51,7 +51,7 @@ impl Renderer for WasmRenderer {
         font_size: f32,
         location: MessageLocation,
     ) {
-        self.renderer
+        self.inner_video
             .display_message(message, seconds, font_size, location);
     }
 }

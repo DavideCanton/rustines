@@ -6,16 +6,18 @@ mod fps_counter;
 mod input;
 mod pattern_window;
 mod platform;
-mod renderer;
 mod save_game;
 mod states;
 mod types;
 mod utils;
+mod video;
 
 pub use app::{App, CustomEvents};
 pub use audio::CpalOutput;
 pub use constants::INNER_SIZE;
-pub use platform::{Platform, ReadEventConstructor, WriteEventConstructor};
-pub use renderer::PixelsRenderer;
+pub use platform::{
+    PendingInputMap, PendingVideoOutput, Platform, ReadEventConstructor, WriteEventConstructor,
+};
 pub use types::AppEventLoopProxy;
 pub use utils::{TraceTargets, create_pixels, init_logger, read_file};
+pub use video::PixelsVideoOutput;

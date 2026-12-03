@@ -299,7 +299,7 @@ impl RunningState {
     }
 
     fn display_message(&mut self, msg: &str) {
-        self.system.renderer_mut().display_message(
+        self.system.video_mut().display_message(
             msg,
             C::MESSAGE_SECONDS,
             C::MESSAGE_FONT_SIZE,
@@ -343,7 +343,7 @@ impl RunningState {
             if self.main_window_helper.key_pressed(KeyCode::KeyF) {
                 let mut file = File::create("frame.ppm").expect("cannot create file");
                 self.system
-                    .renderer()
+                    .video()
                     .dump_frame(&mut file)
                     .expect("cannot dump frame");
                 self.display_message("Wrote frame to file");

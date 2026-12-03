@@ -5,7 +5,7 @@ use fontdue::{
     layout::{CoordinateSystem, GlyphPosition, Layout, TextStyle},
 };
 use pixels::Pixels;
-use rustines_core::{MessageLocation, Renderer, arch::utils::generate_ppm};
+use rustines_core::{MessageLocation, VideoOutput, arch::utils::generate_ppm};
 use web_time::{Duration, Instant};
 
 const FONT_PADDING: usize = 1;
@@ -33,7 +33,7 @@ struct RenderCache {
     until: Instant,
 }
 
-pub struct PixelsRenderer {
+pub struct PixelsVideoOutput {
     pixels: Pixels<'static>,
     width: usize,
     #[allow(unused)]
@@ -43,7 +43,7 @@ pub struct PixelsRenderer {
     cache: Option<RenderCache>,
 }
 
-impl PixelsRenderer {
+impl PixelsVideoOutput {
     pub fn new(pixels: Pixels<'static>, width: usize, height: usize) -> Self {
         let font_data = include_bytes!("../fonts/PublicPixel.ttf");
         let font =
@@ -110,7 +110,7 @@ impl PixelsRenderer {
     }
 }
 
-impl Renderer for PixelsRenderer {
+impl VideoOutput for PixelsVideoOutput {
     #[inline(always)]
     fn render_pixel(&mut self, x: usize, y: usize, rgba: u32) {
         let buf = self.pixels.frame_mut();
