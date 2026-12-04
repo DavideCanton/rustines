@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use log::info;
-use rustines_core::{self as core, arch::memento::MementoWriteable};
+use rustines_core as core;
 
 use crate::{
     AppEventLoopProxy, CustomEvents, Platform,
@@ -40,11 +40,9 @@ pub fn save_state(
     platform: &dyn Platform,
 ) {
     if let Some(path) = nes_rom.file_path.as_ref() {
-        let mut writer = core::MementoWriter::new();
+        let bytes = rmp_serde::to_vec(system).expect("Cannot create save state");
 
-        system.write_memento(&mut writer);
-
-        match zstd::encode_all(writer.into_vec().as_slice(), SAVE_COMPRESSION_LEVEL) {
+        match zstd::encode_all(bytes.as_slice(), SAVE_COMPRESSION_LEVEL) {
             Ok(compressed) => platform.start_write_binary_file(
                 path.with_extension(SAVE_STATE_EXTENSION),
                 proxy,

@@ -7,12 +7,13 @@ use ringbuf::{
     HeapProd, HeapRb,
     traits::{Consumer, Producer, Split},
 };
-use rustines_core::AudioOutput;
+use rustines_core::{AudioOutput, Filter, HighPassFilter, LowPassFilter, SequenceFilter};
 
 pub struct CpalOutput {
     sample_rate: u64,
     producer: HeapProd<f32>,
     stream: Stream,
+    filter: SequenceFilter,
 }
 
 impl CpalOutput {
@@ -49,10 +50,17 @@ impl CpalOutput {
             None,
         )?;
 
+        let sample_rate_f = sample_rate as f32;
+
         Ok(Self {
             sample_rate,
             producer,
             stream,
+            filter: SequenceFilter::new(vec![
+                Box::new(HighPassFilter::new(90.0, sample_rate_f)),
+                Box::new(HighPassFilter::new(440.0, sample_rate_f)),
+                Box::new(LowPassFilter::new(14_000.0, sample_rate_f)),
+            ]),
         })
     }
 
@@ -63,7 +71,8 @@ impl CpalOutput {
 
 impl AudioOutput for CpalOutput {
     fn push_sample(&mut self, sample: f32) {
-        let _ = self.producer.try_push(sample);
+        let filtered = self.filter.process(sample);
+        let _ = self.producer.try_push(filtered);
     }
 
     fn sample_rate(&self) -> u64 {

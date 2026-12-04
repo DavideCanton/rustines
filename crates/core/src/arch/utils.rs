@@ -1,6 +1,6 @@
-use crate::{MementoReadable, MementoWriteable};
+use serde::{Deserialize, Serialize};
 
-#[derive(Debug)]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct Flag(bool);
 
 impl Flag {
@@ -31,22 +31,6 @@ impl From<bool> for Flag {
 impl From<Flag> for bool {
     fn from(value: Flag) -> Self {
         value.0
-    }
-}
-
-impl MementoWriteable for Flag {
-    fn write_memento(&self, writer: &mut crate::MementoWriter) {
-        self.0.write_memento(writer);
-    }
-}
-
-impl MementoReadable for Flag {
-    fn read_memento(reader: &mut crate::MementoReader) -> crate::MementoResult<Self>
-    where
-        Self: Sized,
-    {
-        let v: bool = reader.read_memento()?;
-        Ok(Self::from(v))
     }
 }
 

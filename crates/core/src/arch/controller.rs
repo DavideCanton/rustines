@@ -1,9 +1,6 @@
 use log::trace;
 
-use crate::{
-    MementoReadable, MementoWriteable,
-    utils::bit_utils::{BitIndex as BI, BitManip},
-};
+use crate::utils::bit_utils::{BitIndex as BI, BitManip};
 use serde::{Deserialize, Serialize};
 
 #[repr(u16)]
@@ -35,23 +32,6 @@ impl TryFrom<u16> for NesKey {
             7 => Ok(Right),
             v => Err(v.to_string()),
         }
-    }
-}
-
-impl MementoReadable for NesKey {
-    fn read_memento(reader: &mut crate::MementoReader) -> crate::MementoResult<Self>
-    where
-        Self: Sized,
-    {
-        let v: u16 = reader.read_memento()?;
-        let conv = NesKey::try_from(v).map_err(|e| reader.read_error(e))?;
-        Ok(conv)
-    }
-}
-
-impl MementoWriteable for NesKey {
-    fn write_memento(&self, writer: &mut crate::MementoWriter) {
-        (*self as u16).write_memento(writer);
     }
 }
 

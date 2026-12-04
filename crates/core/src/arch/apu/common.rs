@@ -1,8 +1,7 @@
-use rustines_macro::Memento;
+use serde::{Deserialize, Serialize};
 
-#[derive(Default, Debug, Memento)]
+#[derive(Default, Debug, Serialize, Deserialize)]
 pub struct LengthCounter {
-    #[memento]
     counter: u8,
 }
 
@@ -33,19 +32,13 @@ const LENGTH_TABLE: [u8; 32] = [
     192, 24, 72, 26, 16, 28, 32, 30,
 ];
 
-#[derive(Default, Memento)]
+#[derive(Default, Serialize, Deserialize)]
 pub struct Envelope {
-    #[memento]
     start: bool,
-    #[memento]
     divider: u8,
-    #[memento]
     decay: u8,
-    #[memento]
     loop_flag: bool,
-    #[memento]
     const_vol: bool,
-    #[memento]
     vol: u8,
 }
 
@@ -89,11 +82,9 @@ impl Envelope {
     }
 }
 
-#[derive(Memento)]
+#[derive(Serialize, Deserialize)]
 pub struct Sequencer {
-    #[memento]
     value: u8,
-    #[memento]
     max: u8,
 }
 

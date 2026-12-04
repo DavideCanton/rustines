@@ -1,3 +1,6 @@
+use serde::{Deserialize, Serialize};
+
+#[derive(Serialize, Deserialize)]
 pub struct Zapper {
     position: Option<(usize, usize)>,
     trigger_pressed: bool,

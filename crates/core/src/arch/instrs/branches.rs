@@ -58,12 +58,13 @@ fn do_branch(flag: bool, cpu: &mut Cpu, bus: &mut Bus) -> u8 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::arch::arch_tests::setup_tests;
+    use crate::arch::{arch_tests::setup_tests, system::Output};
 
     #[test]
     fn test_bcc_ok() {
         let mut system = setup_tests();
-        let (cpu, mut bus) = system.split_mut();
+        let mut output = Output::empty();
+        let (cpu, mut bus) = system.split_mut(&mut output);
 
         {
             bus.write(cpu.registers.pc, 0x90);
@@ -86,7 +87,8 @@ mod tests {
     #[test]
     fn test_bcc_no() {
         let mut system = setup_tests();
-        let (cpu, mut bus) = system.split_mut();
+        let mut output = Output::empty();
+        let (cpu, mut bus) = system.split_mut(&mut output);
 
         {
             bus.write(cpu.registers.pc, 0x90);
@@ -109,7 +111,8 @@ mod tests {
     #[test]
     fn test_bcs_ok() {
         let mut system = setup_tests();
-        let (cpu, mut bus) = system.split_mut();
+        let mut output = Output::empty();
+        let (cpu, mut bus) = system.split_mut(&mut output);
 
         {
             bus.write(cpu.registers.pc, 0x90);
@@ -132,7 +135,8 @@ mod tests {
     #[test]
     fn test_bcs_no() {
         let mut system = setup_tests();
-        let (cpu, mut bus) = system.split_mut();
+        let mut output = Output::empty();
+        let (cpu, mut bus) = system.split_mut(&mut output);
 
         {
             bus.write(cpu.registers.pc, 0x90);

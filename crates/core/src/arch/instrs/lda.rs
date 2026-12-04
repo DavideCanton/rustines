@@ -66,7 +66,7 @@ fn do_lda(cpu: &mut Cpu, val: u8) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::arch::arch_tests::setup_tests;
+    use crate::arch::{arch_tests::setup_tests, system::Output};
 
     fn assert_lda(cpu: &Cpu, expected: u8, expected_cycles: u8, actual_cycles: u8) {
         assert_eq!(actual_cycles, expected_cycles);
@@ -78,7 +78,8 @@ mod tests {
     #[test]
     fn test_lda_immediate_loads_value_and_updates_flags() {
         let mut system = setup_tests();
-        let (cpu, mut bus) = system.split_mut();
+        let mut output = Output::empty();
+        let (cpu, mut bus) = system.split_mut(&mut output);
 
         bus.write(cpu.registers.pc, 0xA9);
         bus.write(cpu.registers.pc + 1, 0xDE);
@@ -93,7 +94,8 @@ mod tests {
     #[test]
     fn test_lda_immediate_zero_sets_zero_flag() {
         let mut system = setup_tests();
-        let (cpu, mut bus) = system.split_mut();
+        let mut output = Output::empty();
+        let (cpu, mut bus) = system.split_mut(&mut output);
 
         bus.write(cpu.registers.pc, 0xA9);
         bus.write(cpu.registers.pc + 1, 0x00);
@@ -110,7 +112,8 @@ mod tests {
     #[test]
     fn test_lda_immediate_negative_sets_negative_flag() {
         let mut system = setup_tests();
-        let (cpu, mut bus) = system.split_mut();
+        let mut output = Output::empty();
+        let (cpu, mut bus) = system.split_mut(&mut output);
 
         bus.write(cpu.registers.pc, 0xA9);
         bus.write(cpu.registers.pc + 1, 0x80);
@@ -127,7 +130,8 @@ mod tests {
     #[test]
     fn test_lda_zeropage_loads_value_from_memory() {
         let mut system = setup_tests();
-        let (cpu, mut bus) = system.split_mut();
+        let mut output = Output::empty();
+        let (cpu, mut bus) = system.split_mut(&mut output);
 
         bus.write(cpu.registers.pc, 0xa5);
         bus.write(cpu.registers.pc + 1, 0xDE);
@@ -143,7 +147,8 @@ mod tests {
     #[test]
     fn test_lda_zeropage_x_loads_value_with_x_offset() {
         let mut system = setup_tests();
-        let (cpu, mut bus) = system.split_mut();
+        let mut output = Output::empty();
+        let (cpu, mut bus) = system.split_mut(&mut output);
 
         bus.write(cpu.registers.pc, 0xb5);
         bus.write(cpu.registers.pc + 1, 0xDE);
@@ -160,7 +165,8 @@ mod tests {
     #[test]
     fn test_lda_zeropage_x_wraps_zero_page_address() {
         let mut system = setup_tests();
-        let (cpu, mut bus) = system.split_mut();
+        let mut output = Output::empty();
+        let (cpu, mut bus) = system.split_mut(&mut output);
 
         bus.write(cpu.registers.pc, 0xb5);
         bus.write(cpu.registers.pc + 1, 0xFF);
@@ -177,7 +183,8 @@ mod tests {
     #[test]
     fn test_lda_absolute_loads_value_from_memory() {
         let mut system = setup_tests();
-        let (cpu, mut bus) = system.split_mut();
+        let mut output = Output::empty();
+        let (cpu, mut bus) = system.split_mut(&mut output);
 
         bus.write(cpu.registers.pc, 0xad);
         bus.write(cpu.registers.pc + 1, 0x34);
@@ -194,7 +201,8 @@ mod tests {
     #[test]
     fn test_lda_absolute_x_loads_value_without_page_crossing() {
         let mut system = setup_tests();
-        let (cpu, mut bus) = system.split_mut();
+        let mut output = Output::empty();
+        let (cpu, mut bus) = system.split_mut(&mut output);
 
         bus.write(cpu.registers.pc, 0xbd);
         bus.write(cpu.registers.pc + 1, 0x34);
@@ -212,7 +220,8 @@ mod tests {
     #[test]
     fn test_lda_absolute_x_adds_extra_cycle_on_page_cross() {
         let mut system = setup_tests();
-        let (cpu, mut bus) = system.split_mut();
+        let mut output = Output::empty();
+        let (cpu, mut bus) = system.split_mut(&mut output);
 
         bus.write(cpu.registers.pc, 0xbd);
         bus.write(cpu.registers.pc + 1, 0xFE);
@@ -230,7 +239,8 @@ mod tests {
     #[test]
     fn test_lda_absolute_y_loads_value_without_page_crossing() {
         let mut system = setup_tests();
-        let (cpu, mut bus) = system.split_mut();
+        let mut output = Output::empty();
+        let (cpu, mut bus) = system.split_mut(&mut output);
 
         bus.write(cpu.registers.pc, 0xb9);
         bus.write(cpu.registers.pc + 1, 0x34);
@@ -248,7 +258,8 @@ mod tests {
     #[test]
     fn test_lda_absolute_y_adds_extra_cycle_on_page_cross() {
         let mut system = setup_tests();
-        let (cpu, mut bus) = system.split_mut();
+        let mut output = Output::empty();
+        let (cpu, mut bus) = system.split_mut(&mut output);
 
         bus.write(cpu.registers.pc, 0xb9);
         bus.write(cpu.registers.pc + 1, 0xFE);
@@ -266,7 +277,8 @@ mod tests {
     #[test]
     fn test_lda_indirect_x_loads_value_from_memory() {
         let mut system = setup_tests();
-        let (cpu, mut bus) = system.split_mut();
+        let mut output = Output::empty();
+        let (cpu, mut bus) = system.split_mut(&mut output);
 
         bus.write(cpu.registers.pc, 0xa1);
         bus.write(cpu.registers.pc + 1, 0x34);
@@ -286,7 +298,8 @@ mod tests {
     #[test]
     fn test_lda_indirect_x_wraps_zero_page_address() {
         let mut system = setup_tests();
-        let (cpu, mut bus) = system.split_mut();
+        let mut output = Output::empty();
+        let (cpu, mut bus) = system.split_mut(&mut output);
 
         bus.write(cpu.registers.pc, 0xa1);
         bus.write(cpu.registers.pc + 1, 0xFE);
@@ -306,7 +319,8 @@ mod tests {
     #[test]
     fn test_lda_indirect_y_loads_value_without_page_crossing() {
         let mut system = setup_tests();
-        let (cpu, mut bus) = system.split_mut();
+        let mut output = Output::empty();
+        let (cpu, mut bus) = system.split_mut(&mut output);
 
         bus.write(cpu.registers.pc, 0xb1);
         bus.write(cpu.registers.pc + 1, 0x34);
@@ -326,7 +340,8 @@ mod tests {
     #[test]
     fn test_lda_indirect_y_adds_extra_cycle_on_page_cross() {
         let mut system = setup_tests();
-        let (cpu, mut bus) = system.split_mut();
+        let mut output = Output::empty();
+        let (cpu, mut bus) = system.split_mut(&mut output);
 
         bus.write(cpu.registers.pc, 0xb1);
         bus.write(cpu.registers.pc + 1, 0x0E);

@@ -1,29 +1,21 @@
 use std::fmt;
 
-use rustines_macro::Memento;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     arch::ppu::utils::get_bits_mask,
     utils::bit_utils::{BitIndex as BI, BitManip, NumberFormat},
 };
 
-#[derive(Default, Debug, Clone, Copy, Memento)]
+#[derive(Default, Debug, Clone, Copy, Serialize, Deserialize)]
 pub struct BackgroundData {
-    #[memento]
     pub shifter_pattern_lo: u16,
-    #[memento]
     pub shifter_pattern_hi: u16,
-    #[memento]
     pub shifter_attrib_lo: u16,
-    #[memento]
     pub shifter_attrib_hi: u16,
-    #[memento]
     pub latch_nt: u8,
-    #[memento]
     pub latch_at: u8,
-    #[memento]
     pub latch_pl: u8,
-    #[memento]
     pub latch_ph: u8,
 }
 

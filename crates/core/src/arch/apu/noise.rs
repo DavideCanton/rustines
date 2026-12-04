@@ -1,27 +1,20 @@
-use rustines_macro::Memento;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     arch::apu::common::{Envelope, LengthCounter},
     utils::bit_utils::{BitCount, BitIndex, BitManip},
 };
 
-#[derive(Memento)]
+#[derive(Serialize, Deserialize)]
 pub struct Noise {
-    #[memento(fill)]
     length_counter: LengthCounter,
-    #[memento]
     noise_mode: bool,
-    #[memento]
     period: u8,
-    #[memento]
     enabled: bool,
 
-    #[memento]
     timer_counter: u16,
-    #[memento]
     shift_register: u16,
 
-    #[memento(fill)]
     envelope: Envelope,
 }
 

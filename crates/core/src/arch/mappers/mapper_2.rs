@@ -5,19 +5,17 @@ use crate::arch::{
     },
     rom_structs::{INesHeader, MirroringType, PRG_ROM_BANK_SIZE},
 };
-use rustines_macro::{Memento, Named};
+use rustines_macro::Named;
+use serde::{Deserialize, Serialize};
 
-#[derive(Named, Memento)]
+#[derive(Named, Serialize, Deserialize)]
 pub struct Mapper2 {
     prg_rom: BankedMemory,
-    #[memento(fill)]
     chr: ChrMemory,
     mirroring_type: MirroringType,
     /// 16KB bank mapped on $8000-$BFFF; out of range values wrap around.
-    #[memento]
     selected_bank: u8,
     /// 16KB bank fixed on $C000-$FFFF.
-    #[memento]
     last_bank: usize,
 }
 
@@ -39,6 +37,7 @@ impl Mapper2 {
     }
 }
 
+#[typetag::serde]
 impl Mapper for Mapper2 {
     fn reset(&mut self) {
         self.selected_bank = 0;

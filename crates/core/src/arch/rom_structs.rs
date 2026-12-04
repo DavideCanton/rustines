@@ -1,5 +1,6 @@
 use bitfield::bitfield;
 use bytemuck::{Pod, Zeroable};
+use serde::{Deserialize, Serialize};
 use std::{
     fmt::Debug,
     path::{Path, PathBuf},
@@ -63,7 +64,7 @@ impl Debug for INesHeader {
     }
 }
 
-#[derive(Eq, PartialEq, Debug, Clone, Copy)]
+#[derive(Eq, PartialEq, Debug, Clone, Copy, Serialize, Deserialize)]
 pub enum MirroringType {
     SingleScreenLower,
     SingleScreenUpper,

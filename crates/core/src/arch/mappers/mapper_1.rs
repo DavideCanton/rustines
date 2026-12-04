@@ -1,4 +1,5 @@
-use rustines_macro::{Memento, MementoBitfield, Named};
+use rustines_macro::Named;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     arch::{
@@ -18,7 +19,7 @@ const CHR_4KB_BANK_SIZE: usize = 0x1000;
 const PRG_32KB_BANK_SIZE: usize = 0x8000;
 
 bitfield! {
-    #[derive(Clone, Copy, MementoBitfield)]
+    #[derive(Clone, Copy, Serialize, Deserialize)]
     struct ControlRegister(u8);
     impl Debug;
     u8;
@@ -33,27 +34,18 @@ impl Default for ControlRegister {
     }
 }
 
-#[derive(Named, Debug, Memento)]
+#[derive(Named, Debug, Serialize, Deserialize)]
 pub struct Mapper1 {
     prg_rom: BankedMemory,
-    #[memento(fill)]
     prg_ram: BankedMemory,
-    #[memento(fill)]
     chr: ChrMemory,
     /// 16KB bank fixed on $C000-$FFFF in PRG mode 3.
-    #[memento]
     last_prg_bank: usize,
-    #[memento]
     shift_register: u8,
-    #[memento]
     count: u8,
-    #[memento(fill)]
     ctrl_register: ControlRegister,
-    #[memento]
     chr_1_reg: u8,
-    #[memento]
     chr_2_reg: u8,
-    #[memento]
     prg_reg: u8,
 }
 
@@ -101,6 +93,7 @@ impl Mapper1 {
     }
 }
 
+#[typetag::serde]
 impl Mapper for Mapper1 {
     fn reset(&mut self) {
         self.count = 0;

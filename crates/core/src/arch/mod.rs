@@ -5,7 +5,6 @@ pub mod cpu;
 mod instr_tracer;
 pub mod instrs;
 pub mod mappers;
-pub mod memento;
 pub mod ppu;
 pub mod registers;
 pub mod rom_structs;

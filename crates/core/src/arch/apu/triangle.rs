@@ -1,37 +1,26 @@
-use rustines_macro::Memento;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     arch::apu::common::{LengthCounter, Sequencer},
     utils::bit_utils::{BitCount, BitIndex, BitManip},
 };
 
-#[derive(Memento)]
+#[derive(Serialize, Deserialize)]
 pub struct Triangle {
-    #[memento]
     counter_ctl: bool,
-    #[memento]
     counter_load: u8,
-    #[memento]
     timer_low: u8,
-    #[memento]
     timer_high: u8,
-    #[memento]
     length_counter_load: u8,
-    #[memento]
     enabled: bool,
 
     // Internal state
-    #[memento]
     timer_counter: u16,
-    #[memento(fill)]
     length_counter: LengthCounter,
 
-    #[memento]
     linear_counter: u8,
-    #[memento]
     linear_counter_reload: bool,
 
-    #[memento(fill)]
     sequencer: Sequencer,
 }
 

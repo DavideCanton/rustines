@@ -2,7 +2,7 @@ use std::{collections::HashSet, fs::File, sync::Arc};
 
 use gilrs::{EventType, Gilrs};
 use log::{error, info, warn};
-use rustines_core::{self as core, MementoReadAndFill, MementoWriteable, arch::system::Output};
+use rustines_core::{self as core, arch::system::Output};
 use winit::{
     event::{ElementState, MouseButton, WindowEvent},
     event_loop::{ActiveEventLoop, ControlFlow},
@@ -79,27 +79,6 @@ impl RunningState {
         self.platform.as_ref()
     }
 
-    fn fill_with_saved_state(&mut self, decoded: Vec<u8>) {
-        let mut rollback_writer = core::MementoWriter::new();
-        self.system.write_memento(&mut rollback_writer);
-        let rollback_buffer = rollback_writer.into_vec();
-
-        let mut reader = core::MementoReader::new(&decoded);
-        let res = self.fill_data(&mut reader);
-
-        match res {
-            Ok(()) => {
-                info!("State loaded successfully");
-            }
-            Err(e) => {
-                error!("Load state failed: {e:?}");
-                let mut rollback_reader = core::MementoReader::new(&rollback_buffer);
-                self.fill_data(&mut rollback_reader)
-                    .expect("Rollback failed");
-            }
-        }
-    }
-
     fn save_game(&mut self) {
         save_game(
             &self.nes_rom,
@@ -107,10 +86,6 @@ impl RunningState {
             self.platform.as_ref(),
             &self.proxy,
         );
-    }
-
-    fn fill_data(&mut self, reader: &mut core::MementoReader) -> core::MementoResult {
-        self.system.read_and_fill(reader)
     }
 
     fn update_logic(&mut self) {
@@ -461,34 +436,48 @@ impl State for RunningState {
             CustomEvents::Resume => {
                 self.resume();
             }
-            CustomEvents::SaveGameRead(c) => match c {
-                Some(content) => match zstd::decode_all(content.as_slice()) {
-                    Ok(decoded) => {
-                        info!("Read save file");
-                        self.system.set_prg_ram(&decoded);
-                    }
-                    Err(e) => error!("Load save decompress failed: {e}"),
-                },
-                None => error!("Load state failed"),
-            },
-            CustomEvents::SaveStateRead(c) => match c {
-                Some(content) => match zstd::decode_all(content.as_slice()) {
-                    Ok(decoded) => {
-                        self.display_message("Loaded state");
-                        self.fill_with_saved_state(decoded);
-                    }
-                    Err(e) => {
-                        self.display_message("Load state decompress failed");
-                        error!("Load state decompress failed: {e}")
-                    }
-                },
-                None => {
-                    self.display_message("Load state failed");
-                    error!("Load state failed")
+            CustomEvents::SaveGameRead(content) => match content
+                .ok_or_else(|| "Load save failed".to_string())
+                .and_then(|content| {
+                    zstd::decode_all(content.as_slice())
+                        .map_err(|e| format!("Load save decompress failed: {e})"))
+                }) {
+                Ok(decoded) => {
+                    info!("Read save file");
+                    self.system.set_prg_ram(&decoded);
+                }
+                Err(e) => {
+                    self.display_message("Load save failed");
+                    error!("Load save failed: {e:?}");
                 }
             },
+            CustomEvents::SaveStateRead(content) => {
+                match content
+                    .ok_or_else(|| "Load state failed".to_string())
+                    .and_then(|content| {
+                        zstd::decode_all(content.as_slice())
+                            .map_err(|e| format!("Load state decompress failed: {e})"))
+                    })
+                    .and_then(|decoded| {
+                        rmp_serde::from_slice::<core::System>(&decoded)
+                            // rmp_serde::from_slice::<core::System>(&decoded)
+                            .map_err(|e| format!("Load state deserialize failed: {e})"))
+                    }) {
+                    Ok(system) => {
+                        self.system = system;
+                        self.display_message("Loaded state");
+                        info!("Loaded state");
+                    }
+                    Err(e) => {
+                        self.display_message("Load state failed");
+                        error!("Load state failed: {e:?}");
+                    }
+                }
+            }
+
             CustomEvents::SaveStateWritten(..) => {
                 self.display_message("Saved state");
+                info!("Saved state");
             }
             CustomEvents::SaveGameWritten(..) => {
                 info!("Wrote save file");
@@ -527,7 +516,7 @@ impl State for RunningState {
 
 fn handle_input_keys(input: &WinitInputHelper, ctrl: &mut core::NesController, key_map: &KeyMap) {
     for (k, v) in key_map.iter() {
-        if input.key_pressed(*k) {
+        if input.key_pressed(*k) || input.key_held(*k) {
             ctrl.pressed(*v);
         }
         if input.key_released(*k) {

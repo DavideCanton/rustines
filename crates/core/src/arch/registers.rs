@@ -1,11 +1,11 @@
 use bitfield::bitfield;
-use rustines_macro::{Memento, MementoBitfield};
+use serde::{Deserialize, Serialize};
 use std::fmt;
 
 use crate::utils::bit_utils::{BitIndex, BitManip};
 
 bitfield! {
-    #[derive(Clone, Copy, MementoBitfield)]
+    #[derive(Clone, Copy, Serialize, Deserialize)]
     #[repr(C)]
     struct P_Register(u8);
     impl Debug;
@@ -44,19 +44,13 @@ impl P_Register {
     }
 }
 
-#[derive(Memento)]
+#[derive(Serialize, Deserialize)]
 pub struct Registers {
-    #[memento]
     pub pc: u16,
-    #[memento]
     pub sp: u8,
-    #[memento]
     pub a_reg: u8,
-    #[memento]
     pub x_reg: u8,
-    #[memento]
     pub y_reg: u8,
-    #[memento(fill)]
     p_reg: P_Register,
 }
 

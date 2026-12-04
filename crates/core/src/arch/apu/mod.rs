@@ -1,7 +1,7 @@
 mod apu_impl;
 mod common;
 mod dmc;
-mod filter;
+pub mod filter;
 mod mixer;
 mod noise;
 mod pulse;

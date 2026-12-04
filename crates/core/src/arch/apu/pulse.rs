@@ -1,48 +1,32 @@
-use rustines_macro::Memento;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     arch::apu::common::{Envelope, LengthCounter, Sequencer},
     utils::bit_utils::{BitCount, BitIndex, BitManip},
 };
 
-#[derive(Memento)]
+#[derive(Serialize, Deserialize)]
 pub struct Pulse {
-    #[memento]
     duty: u8,
 
-    #[memento]
     sweep_enabled: bool,
-    #[memento]
     sweep_period: u8,
-    #[memento]
     sweep_negate: bool,
-    #[memento]
     sweep_shift: u8,
 
-    #[memento]
     timer_low: u8,
-    #[memento]
     timer_high: u8,
-    #[memento]
     length_counter_load: u8,
 
-    #[memento(fill)]
     envelope: Envelope,
 
     // Internal state
-    #[memento]
     timer_counter: u16,
-    #[memento(fill)]
     sequencer: Sequencer,
-    #[memento(fill)]
     length_counter: LengthCounter,
-    #[memento]
     enabled: bool,
-    #[memento]
     sweep_divider: u8,
-    #[memento]
     sweep_reload: bool,
-    #[memento]
     is_pulse1: bool,
 }
 

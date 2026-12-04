@@ -1,41 +1,25 @@
-use rustines_macro::Memento;
+use serde::{Deserialize, Serialize};
 
 use crate::utils::bit_utils::{BitCount, BitIndex, BitManip};
 
-#[derive(Memento)]
+#[derive(Serialize, Deserialize)]
 pub struct Dmc {
-    #[memento]
     irq_enable: bool,
-    #[memento]
     irq_active: bool,
-    #[memento]
     loop_flag: bool,
-    #[memento]
     freq: u8,
-    #[memento]
     direct_load: u8,
-    #[memento]
     address: u16,
-    #[memento]
     bytes_remaining: u16,
-    #[memento]
     bits_remaining: u8,
-    #[memento]
     sample_length: u16,
-    #[memento]
     timer: u16,
-    #[memento]
     enabled: bool,
 
-    #[memento]
     sample_buffer: Option<u8>,
-    #[memento]
     shift_register: u8,
-    #[memento]
     silence: bool,
-    #[memento]
     output_level: u8,
-    #[memento]
     current_address: u16,
 }
 

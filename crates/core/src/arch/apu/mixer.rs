@@ -1,5 +1,8 @@
+use serde::{Deserialize, Serialize};
+
 use crate::arch::Flag;
 
+#[derive(Serialize, Deserialize)]
 pub struct Mixer {
     pulse1_flag: Flag,
     pulse2_flag: Flag,

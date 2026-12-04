@@ -34,12 +34,13 @@ pub fn plp(cpu: &mut Cpu, bus: &mut Bus) -> u8 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::arch::arch_tests::setup_tests;
+    use crate::arch::{arch_tests::setup_tests, system::Output};
 
     #[test]
     fn test_pha() {
         let mut system = setup_tests();
-        let (cpu, mut bus) = system.split_mut();
+        let mut output = Output::empty();
+        let (cpu, mut bus) = system.split_mut(&mut output);
 
         cpu.registers.a_reg = 0xAB;
         let old_sp = cpu.registers.sp;
@@ -58,7 +59,8 @@ mod tests {
     #[test]
     fn test_php_1() {
         let mut system = setup_tests();
-        let (cpu, mut bus) = system.split_mut();
+        let mut output = Output::empty();
+        let (cpu, mut bus) = system.split_mut(&mut output);
         let old_sp = cpu.registers.sp;
 
         cpu.registers.set_c(true);
@@ -82,7 +84,8 @@ mod tests {
     #[test]
     fn test_php_0() {
         let mut system = setup_tests();
-        let (cpu, mut bus) = system.split_mut();
+        let mut output = Output::empty();
+        let (cpu, mut bus) = system.split_mut(&mut output);
         let old_sp = cpu.registers.sp;
 
         cpu.registers.set_c(false);
@@ -106,7 +109,8 @@ mod tests {
     #[test]
     fn test_php_alt() {
         let mut system = setup_tests();
-        let (cpu, mut bus) = system.split_mut();
+        let mut output = Output::empty();
+        let (cpu, mut bus) = system.split_mut(&mut output);
         let old_sp = cpu.registers.sp;
 
         cpu.registers.set_n(true);
@@ -130,7 +134,8 @@ mod tests {
     #[test]
     fn test_pla() {
         let mut system = setup_tests();
-        let (cpu, mut bus) = system.split_mut();
+        let mut output = Output::empty();
+        let (cpu, mut bus) = system.split_mut(&mut output);
         let old_sp = cpu.registers.sp;
 
         cpu.push8(&mut bus, 0xAB);
@@ -149,7 +154,8 @@ mod tests {
     #[test]
     fn test_plp1() {
         let mut system = setup_tests();
-        let (cpu, mut bus) = system.split_mut();
+        let mut output = Output::empty();
+        let (cpu, mut bus) = system.split_mut(&mut output);
         let old_sp = cpu.registers.sp;
 
         cpu.push8(&mut bus, 0xFF);
@@ -172,7 +178,8 @@ mod tests {
     #[test]
     fn test_plp0() {
         let mut system = setup_tests();
-        let (cpu, mut bus) = system.split_mut();
+        let mut output = Output::empty();
+        let (cpu, mut bus) = system.split_mut(&mut output);
         let old_sp = cpu.registers.sp;
 
         cpu.push8(&mut bus, 0x00);
@@ -195,7 +202,8 @@ mod tests {
     #[test]
     fn test_plp_alt() {
         let mut system = setup_tests();
-        let (cpu, mut bus) = system.split_mut();
+        let mut output = Output::empty();
+        let (cpu, mut bus) = system.split_mut(&mut output);
         let old_sp = cpu.registers.sp;
 
         cpu.push8(&mut bus, 0xAA);

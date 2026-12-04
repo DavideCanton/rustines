@@ -2,7 +2,7 @@ use std::fmt;
 
 use bitfield::bitfield;
 use bytemuck::{Pod, Zeroable};
-use rustines_macro::{Memento, MementoBitfield};
+use serde::{Deserialize, Serialize};
 
 use crate::{arch::ppu::utils::get_bits_mask, utils::bit_utils::NumberFormat};
 
@@ -25,7 +25,7 @@ impl OamSprite {
 }
 
 bitfield! {
-    #[derive(Clone, Copy, Pod, Zeroable, Default, MementoBitfield)]
+    #[derive(Clone, Copy, Pod, Zeroable, Default, Serialize, Deserialize)]
     #[repr(C)]
     pub struct SpriteAttributes(u8);
     impl Debug;
@@ -39,17 +39,13 @@ bitfield! {
     pub palette, _: 1, 0;
 }
 
-#[derive(Debug, Clone, Copy, Zeroable, Memento)]
+#[derive(Debug, Clone, Copy, Zeroable, Serialize, Deserialize)]
 pub struct SpriteShifters {
     #[allow(unused)]
     pub(super) index: usize,
-    #[memento]
     pub(super) lo_shifter: u8,
-    #[memento]
     pub(super) hi_shifter: u8,
-    #[memento]
     pub(super) x: u8,
-    #[memento(fill)]
     pub(super) attributes: SpriteAttributes,
 }
 

@@ -1,5 +1,6 @@
 use anyhow::bail;
-use rustines_macro::{Memento, Named};
+use rustines_macro::Named;
+use serde::{Deserialize, Serialize};
 
 use crate::arch::{
     mappers::{
@@ -9,18 +10,16 @@ use crate::arch::{
     rom_structs::{CHR_ROM_BANK_SIZE, INesHeader, MirroringType},
 };
 
-#[derive(Named, Memento)]
+#[derive(Named, Serialize, Deserialize)]
 pub struct Mapper3 {
     /// 16KB or 32KB, a 16KB PRG ROM is mirrored on $C000-$FFFF.
     prg_rom: BankedMemory,
     /// Mirrored over $6000-$7FFF when smaller than 8KB.
     /// not battery backed, so no need to implement get/set prg ram
-    #[memento(fill)]
     prg_ram: Option<BankedMemory>,
     chr_rom: BankedMemory,
     mirroring_type: MirroringType,
     /// 8KB CHR bank; out of range values wrap around.
-    #[memento]
     selected_bank: u8,
 }
 
@@ -54,6 +53,7 @@ impl Mapper3 {
     }
 }
 
+#[typetag::serde]
 impl Mapper for Mapper3 {
     fn reset(&mut self) {
         self.selected_bank = 0;

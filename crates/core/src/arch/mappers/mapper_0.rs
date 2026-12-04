@@ -1,5 +1,6 @@
 use anyhow::bail;
-use rustines_macro::{Memento, Named};
+use rustines_macro::Named;
+use serde::{Deserialize, Serialize};
 
 use crate::arch::{
     mappers::{
@@ -9,11 +10,10 @@ use crate::arch::{
     rom_structs::{INesHeader, MirroringType},
 };
 
-#[derive(Named, Debug, Memento)]
+#[derive(Named, Debug, Serialize, Deserialize)]
 pub struct Mapper0 {
     /// 16KB or 32KB, a 16KB PRG ROM is mirrored on $C000-$FFFF.
     prg_rom: BankedMemory,
-    #[memento(fill)]
     chr: ChrMemory,
     mirroring_type: MirroringType,
 }
@@ -38,6 +38,7 @@ impl Mapper0 {
     }
 }
 
+#[typetag::serde]
 impl Mapper for Mapper0 {
     fn fetch_cpu(&self, addr: u16) -> u8 {
         match addr {

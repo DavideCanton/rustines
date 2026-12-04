@@ -1,12 +1,6 @@
-use rustines_macro::Memento;
+use serde::{Deserialize, Serialize};
 
-use crate::{
-    MementoWriter,
-    arch::{
-        memento::{MementoReadAndFill, MementoReader, MementoResult, MementoWriteable},
-        rom_structs::{INesHeader, TRAINER_SIZE},
-    },
-};
+use crate::arch::rom_structs::{INesHeader, TRAINER_SIZE};
 
 const CHR_RAM_SIZE: usize = 0x2000;
 
@@ -14,12 +8,10 @@ const CHR_RAM_SIZE: usize = 0x2000;
 ///
 /// Every access wraps around the memory size, so out of range banks are mirrored like on
 /// real hardware (e.g. a 16KB PRG ROM seen through a 32KB window).
-#[derive(Debug, Clone, Memento)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BankedMemory {
-    #[memento]
     data: Vec<u8>,
     /// `len - 1` when the size is a power of two, so wrapping is a cheap mask.
-    #[memento]
     mask: Option<usize>,
 }
 
@@ -91,7 +83,7 @@ impl BankedMemory {
 
 /// CHR memory: CHR ROM from the cartridge, or 8KB of CHR RAM when the header declares no
 /// CHR ROM. Writes are ignored for CHR ROM.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ChrMemory {
     memory: BankedMemory,
     is_ram: bool,
@@ -121,23 +113,6 @@ impl ChrMemory {
     pub fn write_banked(&mut self, bank: usize, bank_size: usize, addr: u16, val: u8) {
         if self.is_ram {
             self.memory.write_banked(bank, bank_size, addr, val)
-        }
-    }
-}
-
-impl MementoReadAndFill for ChrMemory {
-    fn read_and_fill(&mut self, data: &mut MementoReader) -> MementoResult {
-        if self.is_ram {
-            self.memory.read_and_fill(data)?;
-        }
-        Ok(())
-    }
-}
-
-impl MementoWriteable for ChrMemory {
-    fn write_memento(&self, writer: &mut MementoWriter) {
-        if self.is_ram {
-            self.memory.write_memento(writer);
         }
     }
 }

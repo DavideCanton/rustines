@@ -114,7 +114,7 @@ impl InitializingState {
             &self.proxy,
         );
 
-        let mut system = core::System::new(audio.sample_rate(), self.mapper, self.zapper);
+        let mut system = core::System::new(self.mapper, self.zapper);
 
         if self.trace_boot {
             system.enable_tracing(true);

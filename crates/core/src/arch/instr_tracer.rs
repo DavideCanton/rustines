@@ -1,5 +1,5 @@
 use log::{Level, log_enabled, trace};
-use rustines_macro::Memento;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     arch::{
@@ -10,13 +10,10 @@ use crate::{
     utils::bit_utils::NumberFormat,
 };
 
-#[derive(Memento)]
+#[derive(Serialize, Deserialize)]
 pub struct InstructionTracer {
-    #[memento]
     tracing_enabled: bool,
-    #[memento]
     function_level: u32,
-    #[memento]
     previous_clock: u64,
 }
 

@@ -1,11 +1,10 @@
-use rustines_macro::Memento;
-
 use crate::{
-    Apu, AudioOutput, AudioOutputBox, Controller2, Cpu, Mapper, MapperBox, MementoReadable,
-    MementoReader, MementoResult, MementoWriteable, MementoWriter, NesController, Ppu, VideoOutput,
-    VideoOutputBox,
+    Apu, AudioOutput, AudioOutputBox, Controller2, Cpu, Mapper, MapperBox, NesController, NoAudio,
+    NoVideo, Ppu, VideoOutput, VideoOutputBox,
     arch::{bus::Bus, zapper::Zapper},
 };
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde_big_array::BigArray;
 
 pub type NesRam = [u8; 2048];
 
@@ -17,6 +16,13 @@ pub struct Output {
 impl Output {
     pub fn new(video: VideoOutputBox, audio: AudioOutputBox) -> Self {
         Self { video, audio }
+    }
+
+    pub fn empty() -> Self {
+        Self {
+            video: Box::new(NoVideo),
+            audio: Box::new(NoAudio),
+        }
     }
 
     pub fn video(&self) -> &dyn VideoOutput {
@@ -32,31 +38,26 @@ impl Output {
     }
 }
 
-#[derive(Memento)]
+#[derive(Serialize, Deserialize)]
 pub struct System {
-    #[memento(fill)]
     cpu: Cpu,
-    #[memento]
+    #[serde(with = "BigArray")]
     nes_ram: NesRam,
-    #[memento(fill)]
     ppu: Ppu,
-    #[memento(fill)]
     apu: Apu,
-    #[memento(fill)]
     mapper: MapperBox,
+    #[serde(skip_serializing, skip_deserializing, default = "default_1")]
     controller1: NesController,
+    #[serde(
+        serialize_with = "serialize_ctrl_2",
+        deserialize_with = "deserialize_ctrl_2"
+    )]
     controller2: Controller2,
-    #[memento]
     open_bus_value: u8,
-    #[memento]
     cycles_cnt: usize,
-    #[memento]
     total_cycles: usize,
-    #[memento]
     tracing_enabled: bool,
-    #[memento]
     oam_dma_state: OamDmaState,
-    #[memento]
     dmc_dma_state: DmcDmaState,
 }
 
@@ -69,12 +70,12 @@ fn create_controller_2(use_zapper: bool) -> Controller2 {
 }
 
 impl System {
-    pub fn new(audio_sample_rate: u64, mapper: MapperBox, use_zapper: bool) -> Self {
+    pub fn new(mapper: MapperBox, use_zapper: bool) -> Self {
         Self {
             cpu: Cpu::new(),
             nes_ram: [0; 2048],
             ppu: Ppu::new(),
-            apu: Apu::new(audio_sample_rate),
+            apu: Apu::new(),
             mapper,
             controller1: NesController::new(1),
             controller2: create_controller_2(use_zapper),
@@ -91,7 +92,7 @@ impl System {
         self.cpu = Cpu::new();
         self.nes_ram.fill(0);
         self.ppu = Ppu::new();
-        self.apu = Apu::new(self.apu.sample_rate());
+        self.apu = Apu::new();
         self.mapper.reset();
         self.controller1 = NesController::new(1);
         self.controller2 = create_controller_2(matches!(self.controller2, Controller2::Zapper(..)));
@@ -191,7 +192,21 @@ impl System {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
+fn default_1() -> NesController {
+    NesController::new(1)
+}
+
+fn deserialize_ctrl_2<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Controller2, D::Error> {
+    let use_zapper = bool::deserialize(deserializer)?;
+    Ok(create_controller_2(use_zapper))
+}
+
+fn serialize_ctrl_2<S: Serializer>(value: &Controller2, serializer: S) -> Result<S::Ok, S::Error> {
+    let use_zapper = matches!(value, Controller2::Zapper(..));
+    serializer.serialize_bool(use_zapper)
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub enum OamDmaState {
     NotRunning,
     Starting {
@@ -220,68 +235,7 @@ impl OamDmaState {
     }
 }
 
-impl MementoWriteable for OamDmaState {
-    fn write_memento(&self, writer: &mut MementoWriter) {
-        match self {
-            OamDmaState::NotRunning => 0u8.write_memento(writer),
-            OamDmaState::Starting {
-                cnt,
-                address,
-                needs_alignment,
-            } => {
-                1u8.write_memento(writer);
-                cnt.write_memento(writer);
-                address.write_memento(writer);
-                needs_alignment.write_memento(writer);
-            }
-            OamDmaState::Aligning { cnt, address } => {
-                2u8.write_memento(writer);
-                cnt.write_memento(writer);
-                address.write_memento(writer);
-            }
-            OamDmaState::Reading { cnt, address } => {
-                3u8.write_memento(writer);
-                cnt.write_memento(writer);
-                address.write_memento(writer);
-            }
-            OamDmaState::Writing { cnt, address, data } => {
-                4u8.write_memento(writer);
-                cnt.write_memento(writer);
-                address.write_memento(writer);
-                data.write_memento(writer);
-            }
-        }
-    }
-}
-
-impl MementoReadable for OamDmaState {
-    fn read_memento(reader: &mut MementoReader) -> MementoResult<Self> {
-        match reader.read_memento::<u8>()? {
-            0 => Ok(OamDmaState::NotRunning),
-            1 => Ok(OamDmaState::Starting {
-                cnt: reader.read_memento()?,
-                address: reader.read_memento()?,
-                needs_alignment: reader.read_memento()?,
-            }),
-            2 => Ok(OamDmaState::Aligning {
-                cnt: reader.read_memento()?,
-                address: reader.read_memento()?,
-            }),
-            3 => Ok(OamDmaState::Reading {
-                cnt: reader.read_memento()?,
-                address: reader.read_memento()?,
-            }),
-            4 => Ok(OamDmaState::Writing {
-                cnt: reader.read_memento()?,
-                address: reader.read_memento()?,
-                data: reader.read_memento()?,
-            }),
-            v => Err(reader.read_error(v.to_string())),
-        }
-    }
-}
-
-#[derive(PartialEq, Eq, Clone, Copy, Debug)]
+#[derive(PartialEq, Eq, Clone, Copy, Debug, Serialize, Deserialize)]
 pub enum DmcDmaState {
     NotRunning,
     Halt { address: u16 },
@@ -293,49 +247,5 @@ pub enum DmcDmaState {
 impl DmcDmaState {
     pub fn is_running(&self) -> bool {
         !matches!(self, DmcDmaState::NotRunning)
-    }
-}
-
-impl MementoWriteable for DmcDmaState {
-    fn write_memento(&self, writer: &mut MementoWriter) {
-        match self {
-            DmcDmaState::NotRunning => 0u8.write_memento(writer),
-            DmcDmaState::Halt { address } => {
-                1u8.write_memento(writer);
-                address.write_memento(writer);
-            }
-            DmcDmaState::Dummy { address } => {
-                2u8.write_memento(writer);
-                address.write_memento(writer);
-            }
-            DmcDmaState::Alignment { address } => {
-                3u8.write_memento(writer);
-                address.write_memento(writer);
-            }
-            DmcDmaState::Read { address } => {
-                4u8.write_memento(writer);
-                address.write_memento(writer);
-            }
-        }
-    }
-}
-impl MementoReadable for DmcDmaState {
-    fn read_memento(reader: &mut MementoReader) -> MementoResult<Self> {
-        match reader.read_memento::<u8>()? {
-            0 => Ok(DmcDmaState::NotRunning),
-            1 => Ok(DmcDmaState::Halt {
-                address: reader.read_memento()?,
-            }),
-            2 => Ok(DmcDmaState::Dummy {
-                address: reader.read_memento()?,
-            }),
-            3 => Ok(DmcDmaState::Alignment {
-                address: reader.read_memento()?,
-            }),
-            4 => Ok(DmcDmaState::Read {
-                address: reader.read_memento()?,
-            }),
-            v => Err(reader.read_error(v.to_string())),
-        }
     }
 }

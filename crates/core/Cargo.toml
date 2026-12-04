@@ -7,12 +7,13 @@ edition = "2024"
 [dependencies]
 anyhow = { workspace = true }
 arrayref = "0.3"
-bitfield = "0.20"
+bitfield = "0.21"
 bytemuck = { version = "1.25", features = ["derive"] }
 log = { workspace = true }
 rustines_macro = { path = "../macro" }
 serde = { workspace = true }
-thiserror = { workspace = true }
+serde-big-array = "0.5.1"
+typetag = "0.2.23"
 zip = { version = "9.0", features = ["deflate"], default-features = false }
 
 [dev-dependencies]

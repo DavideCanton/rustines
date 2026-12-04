@@ -1,5 +1,5 @@
 use bitfield::bitfield;
-use rustines_macro::MementoBitfield;
+use serde::{Deserialize, Serialize};
 
 use crate::utils::bit_utils::{BitIndex, BitManip};
 
@@ -12,7 +12,7 @@ bitfield! {
     /// ||| +---------------- nametable select Y
     /// +++----------------- fine Y scroll
     /// ```
-    #[derive(Clone, Copy, MementoBitfield)]
+    #[derive(Clone, Copy, Serialize, Deserialize)]
     pub(crate) struct PpuScrollRegister(pub u16);
     impl Debug;
     u8;
@@ -76,7 +76,7 @@ impl PpuScrollRegister {
 }
 
 bitfield! {
-    #[derive(Clone, Copy, MementoBitfield)]
+    #[derive(Clone, Copy, Serialize, Deserialize)]
     pub(crate) struct PpuCtrl(pub u8);
     impl Debug;
     /** 7 -> Vblank NMI enable (0: off, 1: on) */
@@ -102,7 +102,7 @@ impl PpuCtrl {
 }
 
 bitfield! {
-    #[derive(Clone, Copy, MementoBitfield)]
+    #[derive(Clone, Copy, Serialize, Deserialize)]
     pub(crate) struct PpuMask(pub u8);
     impl Debug;
     /** 7 -> Emphasize blue */
@@ -134,7 +134,7 @@ impl PpuMask {
 }
 
 bitfield! {
-    #[derive(Clone, Copy, MementoBitfield)]
+    #[derive(Clone, Copy, Serialize, Deserialize)]
     pub(crate) struct PpuStatus(pub u8);
     impl Debug;
     /** 7 -> Vblank flag, cleared on read. Unreliable. */

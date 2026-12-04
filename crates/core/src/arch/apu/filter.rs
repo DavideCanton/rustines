@@ -1,9 +1,13 @@
 use std::f32::consts::PI;
 
+use serde::{Deserialize, Serialize};
+
+#[typetag::serde(tag = "type")]
 pub trait Filter {
     fn process(&mut self, input: f32) -> f32;
 }
 
+#[derive(Serialize, Deserialize)]
 pub struct HighPassFilter {
     previous_input: f32,
     previous_output: f32,
@@ -23,6 +27,7 @@ impl HighPassFilter {
     }
 }
 
+#[typetag::serde]
 impl Filter for HighPassFilter {
     fn process(&mut self, input: f32) -> f32 {
         let output = self.alpha * (self.previous_output + input - self.previous_input);
@@ -34,6 +39,7 @@ impl Filter for HighPassFilter {
     }
 }
 
+#[derive(Serialize, Deserialize)]
 pub struct LowPassFilter {
     previous_output: f32,
     alpha: f32,
@@ -51,6 +57,7 @@ impl LowPassFilter {
     }
 }
 
+#[typetag::serde]
 impl Filter for LowPassFilter {
     fn process(&mut self, input: f32) -> f32 {
         let output = self.alpha * input + (1.0 - self.alpha) * self.previous_output;
@@ -59,6 +66,7 @@ impl Filter for LowPassFilter {
     }
 }
 
+#[derive(Serialize, Deserialize)]
 pub struct SequenceFilter {
     filters: Vec<Box<dyn Filter>>,
 }
@@ -69,6 +77,7 @@ impl SequenceFilter {
     }
 }
 
+#[typetag::serde]
 impl Filter for SequenceFilter {
     fn process(&mut self, input: f32) -> f32 {
         let mut res = input;

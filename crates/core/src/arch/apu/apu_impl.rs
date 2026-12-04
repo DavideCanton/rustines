@@ -1,25 +1,15 @@
-use rustines_macro::Memento;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     AudioOutput,
-    arch::{
-        apu::{
-            dmc::Dmc,
-            filter::{Filter, HighPassFilter, LowPassFilter, SequenceFilter},
-            mixer::Mixer,
-            noise::Noise,
-            pulse::Pulse,
-            triangle::Triangle,
-        },
-        memento::{MementoReadable, MementoReader, MementoResult, MementoWriteable, MementoWriter},
-    },
+    arch::apu::{dmc::Dmc, mixer::Mixer, noise::Noise, pulse::Pulse, triangle::Triangle},
     utils::bit_utils::{BitIndex, BitManip},
 };
 
 // 48 kHz
 const CPU_CLOCK: u64 = 1_789_773;
 
-#[derive(Clone, Copy, Eq, PartialEq, Debug)]
+#[derive(Clone, Copy, Eq, PartialEq, Debug, Serialize, Deserialize)]
 enum ApuMode {
     FourStep,
     FiveStep,
@@ -37,69 +27,33 @@ impl From<bool> for ApuMode {
 
 impl From<ApuMode> for bool {
     fn from(value: ApuMode) -> Self {
-        match value {
-            ApuMode::FiveStep => true,
-            ApuMode::FourStep => false,
-        }
+        ApuMode::from(true) == value
     }
 }
 
-impl MementoReadable for ApuMode {
-    fn read_memento(reader: &mut MementoReader) -> MementoResult<Self>
-    where
-        Self: Sized,
-    {
-        let b: bool = reader.read_memento()?;
-        Ok(Self::from(b))
-    }
-}
-
-impl MementoWriteable for ApuMode {
-    fn write_memento(&self, writer: &mut MementoWriter) {
-        let b: bool = (*self).into();
-        b.write_memento(writer);
-    }
-}
-
-#[derive(Memento)]
+#[derive(Serialize, Deserialize)]
 pub struct Apu {
-    #[memento(fill)]
     pulse1: Pulse,
-    #[memento(fill)]
     pulse2: Pulse,
-    #[memento(fill)]
     triangle: Triangle,
-    #[memento(fill)]
     noise: Noise,
-    #[memento(fill)]
     dmc: Dmc,
-    #[memento]
     irq_disabled: bool,
-    #[memento]
     mode: ApuMode,
-    #[memento]
     frame_irq_active: bool,
-    #[memento]
     frame_cycles: u32,
 
-    #[memento]
     delayed_reset_cycles: Option<u8>,
-    #[memento]
     delayed_write_value: u8,
-    #[memento]
     cpu_cycle_count: u64,
 
-    #[memento]
     sample_accumulator: u64,
 
-    sample_rate: u64,
-    filter: SequenceFilter,
     mixer: Mixer,
 }
 
 impl Apu {
-    pub fn new(sample_rate: u64) -> Self {
-        let sample_rate_f = sample_rate as f32;
+    pub fn new() -> Self {
         Self {
             pulse1: Pulse::new(true),
             pulse2: Pulse::new(false),
@@ -116,12 +70,6 @@ impl Apu {
             cpu_cycle_count: 0,
 
             sample_accumulator: 0,
-            sample_rate,
-            filter: SequenceFilter::new(vec![
-                Box::new(HighPassFilter::new(90.0, sample_rate_f)),
-                Box::new(HighPassFilter::new(440.0, sample_rate_f)),
-                Box::new(LowPassFilter::new(14_000.0, sample_rate_f)),
-            ]),
             mixer: Mixer::default(),
         }
     }
@@ -143,14 +91,11 @@ impl Apu {
     }
 
     fn emit_output(&mut self, audio: &mut dyn AudioOutput) {
-        self.sample_accumulator += self.sample_rate;
+        self.sample_accumulator += audio.sample_rate();
 
         if self.sample_accumulator >= CPU_CLOCK {
             self.sample_accumulator -= CPU_CLOCK;
-
             let sample = self.mix_output();
-            let sample = self.filter.process(sample);
-
             audio.push_sample(sample);
         }
     }
@@ -320,8 +265,10 @@ impl Apu {
     pub fn mixer_mut(&mut self) -> &mut Mixer {
         &mut self.mixer
     }
+}
 
-    pub(crate) fn sample_rate(&self) -> u64 {
-        self.sample_rate
+impl Default for Apu {
+    fn default() -> Self {
+        Self::new()
     }
 }

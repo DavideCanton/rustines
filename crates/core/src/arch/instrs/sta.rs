@@ -49,7 +49,7 @@ pub fn indirect_y(cpu: &mut Cpu, bus: &mut Bus) -> u8 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::arch::arch_tests::setup_tests;
+    use crate::arch::{arch_tests::setup_tests, system::Output};
 
     fn assert_sta(
         bus: &mut Bus,
@@ -65,7 +65,8 @@ mod tests {
     #[test]
     fn test_sta_zeropage_stores_a_reg() {
         let mut system = setup_tests();
-        let (cpu, mut bus) = system.split_mut();
+        let mut output = Output::empty();
+        let (cpu, mut bus) = system.split_mut(&mut output);
 
         cpu.registers.a_reg = 0xAB;
         bus.write(cpu.registers.pc, 0x85);
@@ -80,7 +81,8 @@ mod tests {
     #[test]
     fn test_sta_zeropage_x_stores_a_reg_with_offset() {
         let mut system = setup_tests();
-        let (cpu, mut bus) = system.split_mut();
+        let mut output = Output::empty();
+        let (cpu, mut bus) = system.split_mut(&mut output);
 
         cpu.registers.a_reg = 0xAB;
         cpu.registers.x_reg = 0x10;
@@ -96,7 +98,8 @@ mod tests {
     #[test]
     fn test_sta_zeropage_x_wraps_zero_page_address() {
         let mut system = setup_tests();
-        let (cpu, mut bus) = system.split_mut();
+        let mut output = Output::empty();
+        let (cpu, mut bus) = system.split_mut(&mut output);
 
         cpu.registers.a_reg = 0xAB;
         cpu.registers.x_reg = 0x01;
@@ -112,7 +115,8 @@ mod tests {
     #[test]
     fn test_sta_absolute_stores_a_reg() {
         let mut system = setup_tests();
-        let (cpu, mut bus) = system.split_mut();
+        let mut output = Output::empty();
+        let (cpu, mut bus) = system.split_mut(&mut output);
 
         cpu.registers.a_reg = 0xAB;
         bus.write(cpu.registers.pc, 0x8D);
@@ -128,7 +132,8 @@ mod tests {
     #[test]
     fn test_sta_absolute_x_stores_a_reg() {
         let mut system = setup_tests();
-        let (cpu, mut bus) = system.split_mut();
+        let mut output = Output::empty();
+        let (cpu, mut bus) = system.split_mut(&mut output);
 
         cpu.registers.a_reg = 0xAB;
         cpu.registers.x_reg = 0x10;
@@ -145,7 +150,8 @@ mod tests {
     #[test]
     fn test_sta_absolute_x_wraps_page_when_indexed() {
         let mut system = setup_tests();
-        let (cpu, mut bus) = system.split_mut();
+        let mut output = Output::empty();
+        let (cpu, mut bus) = system.split_mut(&mut output);
 
         cpu.registers.a_reg = 0xAB;
         cpu.registers.x_reg = 0x03;
@@ -162,7 +168,8 @@ mod tests {
     #[test]
     fn test_sta_absolute_y_stores_a_reg() {
         let mut system = setup_tests();
-        let (cpu, mut bus) = system.split_mut();
+        let mut output = Output::empty();
+        let (cpu, mut bus) = system.split_mut(&mut output);
 
         cpu.registers.a_reg = 0xAB;
         cpu.registers.y_reg = 0x10;
@@ -179,7 +186,8 @@ mod tests {
     #[test]
     fn test_sta_absolute_y_wraps_page_when_indexed() {
         let mut system = setup_tests();
-        let (cpu, mut bus) = system.split_mut();
+        let mut output = Output::empty();
+        let (cpu, mut bus) = system.split_mut(&mut output);
 
         cpu.registers.a_reg = 0xAB;
         cpu.registers.y_reg = 0x03;
@@ -196,7 +204,8 @@ mod tests {
     #[test]
     fn test_sta_indirect_x_stores_a_reg() {
         let mut system = setup_tests();
-        let (cpu, mut bus) = system.split_mut();
+        let mut output = Output::empty();
+        let (cpu, mut bus) = system.split_mut(&mut output);
 
         cpu.registers.a_reg = 0xAB;
         cpu.registers.x_reg = 0x10;
@@ -215,7 +224,8 @@ mod tests {
     #[test]
     fn test_sta_indirect_x_wraps_zero_page_address() {
         let mut system = setup_tests();
-        let (cpu, mut bus) = system.split_mut();
+        let mut output = Output::empty();
+        let (cpu, mut bus) = system.split_mut(&mut output);
 
         cpu.registers.a_reg = 0xAB;
         cpu.registers.x_reg = 0x10;
@@ -234,7 +244,8 @@ mod tests {
     #[test]
     fn test_sta_indirect_y_stores_a_reg() {
         let mut system = setup_tests();
-        let (cpu, mut bus) = system.split_mut();
+        let mut output = Output::empty();
+        let (cpu, mut bus) = system.split_mut(&mut output);
 
         cpu.registers.a_reg = 0xAB;
         cpu.registers.y_reg = 0x10;
@@ -253,7 +264,8 @@ mod tests {
     #[test]
     fn test_sta_indirect_y_wraps_page_when_indexed() {
         let mut system = setup_tests();
-        let (cpu, mut bus) = system.split_mut();
+        let mut output = Output::empty();
+        let (cpu, mut bus) = system.split_mut(&mut output);
 
         cpu.registers.a_reg = 0xAB;
         cpu.registers.y_reg = 0x20;

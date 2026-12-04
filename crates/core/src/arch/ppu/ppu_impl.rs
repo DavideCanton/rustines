@@ -23,7 +23,8 @@ use crate::{
     video::VideoOutput,
 };
 use log::trace;
-use rustines_macro::Memento;
+use serde::{Deserialize, Serialize};
+use serde_big_array::BigArray;
 
 /// Represents the type of rendering being performed in the current cycle.
 #[derive(Debug)]
@@ -40,90 +41,55 @@ const OPEN_BUS_DECAY_FRAMES: u8 = 25;
 /// This struct provides the high-level interface for interacting with the PPU,
 /// including resetting the state, managing NMI requests, and advancing the
 /// simulation through the `tick` method.
-#[derive(Memento)]
+#[derive(Serialize, Deserialize)]
 pub struct Ppu {
-    #[memento]
+    #[serde(with = "BigArray")]
     nametables: [u8; 2048],
-    #[memento]
     palette_table: [u8; 32],
-    #[memento]
+    #[serde(with = "BigArray")]
     oam_data: [u8; 256],
 
-    #[memento(fill)]
     pub(crate) ctrl: PpuCtrl,
-    #[memento(fill)]
     pub(crate) mask: PpuMask,
-    #[memento(fill)]
     pub(crate) status: PpuStatus,
-    #[memento]
     pub(crate) open_bus_value: u8,
-    #[memento]
     open_bus_decay_timer: u8,
 
-    #[memento(fill)]
     pub(crate) v_reg: PpuScrollRegister,
-    #[memento(fill)]
     pub(crate) t_reg: PpuScrollRegister,
-    #[memento]
     pub(crate) x_reg: u8,
-    #[memento]
     pub(crate) w_toggle: bool,
 
-    #[memento(fill)]
     pub(crate) bg_data: BackgroundData,
 
-    #[memento(fill)]
     pub(crate) sprite_shifters: [SpriteShifters; 8],
-    #[memento]
     secondary_oam: [u8; 32],
-    #[memento]
     sprite_in_range: [bool; 8],
-    #[memento]
     secondary_oam_addr: u8,
-    #[memento]
     oam_data_latch: u8,
-    #[memento]
     sprite_zero_current: bool,
-    #[memento]
     sprite_zero_next: bool,
-    #[memento]
     secondary_oam_full: bool,
-    #[memento]
     oam_end: bool,
-    #[memento]
     to_copy: u8,
-    #[memento]
     suppress_vblank: bool,
 
-    #[memento]
     pub(crate) oam_addr: u8,
-    #[memento]
     pub(crate) data_buffer: u8,
 
-    #[memento]
     pub(crate) scanline: i16,
-    #[memento]
     pub(crate) cycle: u16,
-    #[memento]
     pub(crate) frame: u64,
 
-    #[memento]
     pub(crate) nmi_request: bool,
-    #[memento]
     pub(crate) frame_ready: bool,
-    #[memento]
     pub(crate) is_odd_frame: bool,
 
-    #[memento]
     zapper_position: Option<(usize, usize)>,
-    #[memento]
     zapper_light_timer: usize,
 
-    #[memento]
     tracing_enabled: bool,
-    #[memento]
     debug_render_sprites_enabled: Flag,
-    #[memento]
     debug_render_background_enabled: Flag,
 }
 
@@ -1096,12 +1062,12 @@ const NES_PALETTE: [u32; 64] = [
 
 #[cfg(test)]
 mod tests {
-    use rustines_macro::Memento;
+    use serde::{Deserialize, Serialize};
 
     use super::{PpuMask, PpuScrollRegister};
     use crate::{Mapper, MirroringType, NoVideo, Ppu, utils::named::Named};
 
-    #[derive(Memento)]
+    #[derive(Serialize, Deserialize)]
     struct FakeMapper;
 
     impl Named for FakeMapper {
@@ -1110,6 +1076,7 @@ mod tests {
         }
     }
 
+    #[typetag::serde]
     impl Mapper for FakeMapper {
         fn mirroring_mode(&self) -> MirroringType {
             MirroringType::Vertical
@@ -1136,124 +1103,124 @@ mod tests {
     fn test_sequence() {
         let mut ppu = Ppu::new();
 
-        ppu.state.t_reg = PpuScrollRegister(0b0111_1111_1111_1111);
-        ppu.state.v_reg = PpuScrollRegister(0b0111_1111_1111_1111);
-        ppu.state.x_reg = 0b1111_1111;
-        ppu.state.w_toggle = true;
+        ppu.t_reg = PpuScrollRegister(0b0111_1111_1111_1111);
+        ppu.v_reg = PpuScrollRegister(0b0111_1111_1111_1111);
+        ppu.x_reg = 0b1111_1111;
+        ppu.w_toggle = true;
 
         let mut mapper = FakeMapper;
 
         ppu.cpu_write(0, 0, &mut mapper);
 
-        assert_eq!(ppu.state.t_reg.0, 0b0111_0011_1111_1111);
-        assert_eq!(ppu.state.v_reg.0, 0b0111_1111_1111_1111);
-        assert_eq!(ppu.state.x_reg, 0b1111_1111);
-        assert!(ppu.state.w_toggle);
+        assert_eq!(ppu.t_reg.0, 0b0111_0011_1111_1111);
+        assert_eq!(ppu.v_reg.0, 0b0111_1111_1111_1111);
+        assert_eq!(ppu.x_reg, 0b1111_1111);
+        assert!(ppu.w_toggle);
 
         ppu.cpu_read(2, &mapper);
 
-        assert_eq!(ppu.state.t_reg.0, 0b0111_0011_1111_1111);
-        assert_eq!(ppu.state.v_reg.0, 0b0111_1111_1111_1111);
-        assert_eq!(ppu.state.x_reg, 0b1111_1111);
-        assert!(!ppu.state.w_toggle);
+        assert_eq!(ppu.t_reg.0, 0b0111_0011_1111_1111);
+        assert_eq!(ppu.v_reg.0, 0b0111_1111_1111_1111);
+        assert_eq!(ppu.x_reg, 0b1111_1111);
+        assert!(!ppu.w_toggle);
 
         ppu.cpu_write(5, 0b0111_1101, &mut mapper);
 
-        assert_eq!(ppu.state.t_reg.0, 0b0111_0011_1110_1111);
-        assert_eq!(ppu.state.v_reg.0, 0b0111_1111_1111_1111);
-        assert_eq!(ppu.state.x_reg, 0b0000_0101);
-        assert!(ppu.state.w_toggle);
+        assert_eq!(ppu.t_reg.0, 0b0111_0011_1110_1111);
+        assert_eq!(ppu.v_reg.0, 0b0111_1111_1111_1111);
+        assert_eq!(ppu.x_reg, 0b0000_0101);
+        assert!(ppu.w_toggle);
 
         ppu.cpu_write(5, 0b0101_1110, &mut mapper);
 
-        assert_eq!(ppu.state.t_reg.0, 0b0110_0001_0110_1111);
-        assert_eq!(ppu.state.v_reg.0, 0b0111_1111_1111_1111);
-        assert_eq!(ppu.state.x_reg, 0b0000_0101);
-        assert!(!ppu.state.w_toggle);
+        assert_eq!(ppu.t_reg.0, 0b0110_0001_0110_1111);
+        assert_eq!(ppu.v_reg.0, 0b0111_1111_1111_1111);
+        assert_eq!(ppu.x_reg, 0b0000_0101);
+        assert!(!ppu.w_toggle);
 
         ppu.cpu_write(6, 0b0011_1101, &mut mapper);
 
-        assert_eq!(ppu.state.t_reg.0, 0b0011_1101_0110_1111);
-        assert_eq!(ppu.state.v_reg.0, 0b0111_1111_1111_1111);
-        assert_eq!(ppu.state.x_reg, 0b0000_0101);
-        assert!(ppu.state.w_toggle);
+        assert_eq!(ppu.t_reg.0, 0b0011_1101_0110_1111);
+        assert_eq!(ppu.v_reg.0, 0b0111_1111_1111_1111);
+        assert_eq!(ppu.x_reg, 0b0000_0101);
+        assert!(ppu.w_toggle);
 
         ppu.cpu_write(6, 0b11110000, &mut mapper);
 
-        assert_eq!(ppu.state.t_reg.0, 0b0011_1101_1111_0000);
-        assert_eq!(ppu.state.v_reg.0, 0b0011_1101_1111_0000);
-        assert_eq!(ppu.state.x_reg, 0b0000_0101);
-        assert!(!ppu.state.w_toggle);
+        assert_eq!(ppu.t_reg.0, 0b0011_1101_1111_0000);
+        assert_eq!(ppu.v_reg.0, 0b0011_1101_1111_0000);
+        assert_eq!(ppu.x_reg, 0b0000_0101);
+        assert!(!ppu.w_toggle);
     }
 
     #[test]
     fn vram_scroll_increments_wrap_coarse_coordinates_and_toggle_nametables() {
         let mut ppu = Ppu::new();
-        ppu.state.v_reg.set_coarse_x(0x1F);
-        ppu.state.v_reg.set_coarse_y(29);
-        ppu.state.v_reg.set_nametable_select(1);
-        ppu.state.v_reg.set_fine_y(7);
+        ppu.v_reg.set_coarse_x(0x1F);
+        ppu.v_reg.set_coarse_y(29);
+        ppu.v_reg.set_nametable_select(1);
+        ppu.v_reg.set_fine_y(7);
 
         ppu.increment_vram_address_x();
-        assert_eq!(ppu.state.v_reg.coarse_x(), 0);
-        assert_eq!(ppu.state.v_reg.nametable_select(), 0);
+        assert_eq!(ppu.v_reg.coarse_x(), 0);
+        assert_eq!(ppu.v_reg.nametable_select(), 0);
 
         ppu.increment_vram_address_y();
-        assert_eq!(ppu.state.v_reg.fine_y(), 0);
-        assert_eq!(ppu.state.v_reg.coarse_y(), 0);
-        assert_eq!(ppu.state.v_reg.nametable_select(), 2);
+        assert_eq!(ppu.v_reg.fine_y(), 0);
+        assert_eq!(ppu.v_reg.coarse_y(), 0);
+        assert_eq!(ppu.v_reg.nametable_select(), 2);
 
-        ppu.state.v_reg.set_coarse_y(31);
-        ppu.state.v_reg.set_nametable_select(3);
-        ppu.state.v_reg.set_fine_y(7);
+        ppu.v_reg.set_coarse_y(31);
+        ppu.v_reg.set_nametable_select(3);
+        ppu.v_reg.set_fine_y(7);
         ppu.increment_vram_address_y();
-        assert_eq!(ppu.state.v_reg.fine_y(), 0);
-        assert_eq!(ppu.state.v_reg.coarse_y(), 0);
-        assert_eq!(ppu.state.v_reg.nametable_select(), 3);
+        assert_eq!(ppu.v_reg.fine_y(), 0);
+        assert_eq!(ppu.v_reg.coarse_y(), 0);
+        assert_eq!(ppu.v_reg.nametable_select(), 3);
     }
 
     #[test]
     fn sprite_evaluation_copies_in_range_sprites_and_skips_empty_slots() {
         let mut ppu = Ppu::new();
-        let video = NoVideo;
+        let mut video = NoVideo;
         let mut mapper = FakeMapper;
 
-        ppu.state.scanline = 10;
-        ppu.state.mask = PpuMask(0x10);
-        ppu.state.oam_data[0] = 1;
-        ppu.state.oam_data[4..8].copy_from_slice(&[8, 0x2A, 0x80, 0x34]);
+        ppu.scanline = 10;
+        ppu.mask = PpuMask(0x10);
+        ppu.oam_data[0] = 1;
+        ppu.oam_data[4..8].copy_from_slice(&[8, 0x2A, 0x80, 0x34]);
 
         for _ in 0..=256 {
             ppu.tick(&mut mapper, &mut video);
         }
 
-        assert_eq!(&ppu.state.secondary_oam[..4], &[8, 0x2A, 0x80, 0x34]);
+        assert_eq!(&ppu.secondary_oam[..4], &[8, 0x2A, 0x80, 0x34]);
 
         for _ in 257..=320 {
             ppu.tick(&mut mapper, &mut video);
         }
 
-        assert_eq!(ppu.state.sprite_shifters[0].x, 0x34);
+        assert_eq!(ppu.sprite_shifters[0].x, 0x34);
     }
 
     #[test]
     fn sprite_evaluation_flags_overflow_on_ninth_sprite() {
         let mut ppu = Ppu::new();
-        let video = NoVideo;
+        let mut video = NoVideo;
         let mut mapper = FakeMapper;
 
-        ppu.state.mask = PpuMask(0x10);
-        ppu.state.scanline = 10;
+        ppu.mask = PpuMask(0x10);
+        ppu.scanline = 10;
 
         for sprite in 0..9 {
-            ppu.state.oam_data[sprite * 4] = 8;
+            ppu.oam_data[sprite * 4] = 8;
         }
 
         for _ in 0..=256 {
             ppu.tick(&mut mapper, &mut video);
         }
 
-        assert!(ppu.state.status.sprite_overflow());
-        assert!(ppu.state.secondary_oam_full);
+        assert!(ppu.status.sprite_overflow());
+        assert!(ppu.secondary_oam_full);
     }
 }
