@@ -11,8 +11,8 @@ pub struct Mixer {
     dmc_flag: Flag,
 }
 
-impl Default for Mixer {
-    fn default() -> Self {
+impl Mixer {
+    pub fn new() -> Self {
         Mixer {
             pulse1_flag: true.into(),
             pulse2_flag: true.into(),
@@ -21,9 +21,7 @@ impl Default for Mixer {
             dmc_flag: true.into(),
         }
     }
-}
 
-impl Mixer {
     pub fn mix_output(&self, pulse1: u8, pulse2: u8, triangle: u8, noise: u8, dmc: u8) -> f32 {
         let pulse1 = self.pulse1_flag.ternary(pulse1 as f32, 0.0);
         let pulse2 = self.pulse2_flag.ternary(pulse2 as f32, 0.0);
@@ -81,7 +79,7 @@ impl Mixer {
     }
 
     pub fn toggle_all(&mut self) -> bool {
-        // enable if all are disabled, disable if all are enabled
+        // enable if all are disabled, disable if any is enabled
         let enable = self.muted();
 
         for f in [
@@ -104,7 +102,7 @@ mod tests {
 
     #[test]
     fn test_toggle_all() {
-        let mut mixer = Mixer::default();
+        let mut mixer = Mixer::new();
         assert!(!mixer.muted());
 
         mixer.toggle_all();

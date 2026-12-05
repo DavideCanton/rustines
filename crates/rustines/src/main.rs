@@ -29,7 +29,6 @@ pub fn main() {
     let event_loop = EventLoop::with_user_event().build().unwrap();
 
     let mut app = App::new(
-        file_path.file_name().unwrap().to_str().unwrap().to_string(),
         nes_rom,
         mapper,
         args.trace_boot,

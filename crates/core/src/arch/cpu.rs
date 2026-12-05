@@ -23,10 +23,9 @@ pub struct Cpu {
 }
 
 impl Cpu {
-    #[allow(clippy::new_without_default)]
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Cpu {
-            registers: Registers::default(),
+            registers: Registers::new(),
             clock: 0,
             pending_irq_execution: false,
             pending_nmi_execution: false,
@@ -35,13 +34,13 @@ impl Cpu {
         }
     }
 
-    pub fn tick(&mut self, mut bus: Bus) {
-        if bus.oam_dma_state().is_running() {
+    pub(crate) fn tick(&mut self, mut bus: Bus) {
+        if bus.oam_dma_state.is_running() {
             self.run_oam_dma_cycle(&mut bus);
             return;
         }
 
-        if bus.dmc_dma_state().is_running() {
+        if bus.dmc_dma_state.is_running() {
             self.run_dmc_dma_cycle(&mut bus);
             return;
         }
@@ -81,10 +80,6 @@ impl Cpu {
         bus.burn_cycle_from_cpu();
     }
 
-    pub fn clock(&self) -> u64 {
-        self.clock
-    }
-
     pub fn push16(&mut self, bus: &mut Bus, v: u16) {
         let (low, high) = to_u8_lh(v);
 
@@ -109,6 +104,7 @@ impl Cpu {
         to_u16(low, high)
     }
 
+    #[cfg(test)]
     pub fn peek8(&self, bus: &mut Bus) -> u8 {
         bus.pop(self.registers.sp.wrapping_add(1))
     }
@@ -215,7 +211,7 @@ impl Cpu {
         7
     }
 
-    pub fn perform_nmi(&mut self, bus: &mut Bus) -> u8 {
+    fn perform_nmi(&mut self, bus: &mut Bus) -> u8 {
         bus.read(self.registers.pc);
         bus.read(self.registers.pc);
 
@@ -270,17 +266,17 @@ impl Cpu {
 
     pub fn clear_nmi(&mut self, bus: &mut Bus) {
         self.pending_nmi_execution = false;
-        bus.ppu_mut().clear_nmi();
+        bus.ppu.clear_nmi();
     }
 
     pub fn poll_nmi(&mut self, bus: &mut Bus) {
-        if bus.ppu_mut().take_nmi_requested() {
+        if bus.ppu.take_nmi_requested() {
             self.pending_nmi_execution = true;
         }
     }
 
     fn poll_irq(&mut self, bus: &Bus, irq_masked: bool) {
-        let irq_line_low = bus.apu().irq_active() || bus.mapper().irq_active();
+        let irq_line_low = bus.apu.irq_active() || bus.mapper.irq_active();
 
         if irq_line_low && !irq_masked {
             self.pending_irq_execution = true;
@@ -290,7 +286,7 @@ impl Cpu {
     fn run_oam_dma_cycle(&mut self, bus: &mut Bus) {
         use OamDmaState::*;
 
-        let next_state = match *bus.oam_dma_state() {
+        let next_state = match *bus.oam_dma_state {
             Starting {
                 cnt,
                 address,
@@ -326,14 +322,14 @@ impl Cpu {
             NotRunning => unreachable!(),
         };
 
-        *bus.oam_dma_state_mut() = next_state;
+        *bus.oam_dma_state = next_state;
         self.clock += 1;
     }
 
     fn run_dmc_dma_cycle(&mut self, bus: &mut Bus) {
         use DmcDmaState::*;
 
-        let next_state = match *bus.dmc_dma_state() {
+        let next_state = match *bus.dmc_dma_state {
             Halt { address } => {
                 bus.read(self.registers.pc);
                 Dummy { address }
@@ -352,13 +348,13 @@ impl Cpu {
             }
             Read { address } => {
                 let value = bus.read(address);
-                bus.apu_mut().dmc_mut().load_sample(value);
+                bus.apu.dmc_mut().load_sample(value);
                 NotRunning
             }
             NotRunning => unreachable!(),
         };
 
-        *bus.dmc_dma_state_mut() = next_state;
+        *bus.dmc_dma_state = next_state;
         self.clock += 1;
     }
 }

@@ -25,7 +25,6 @@ use crate::{
 use web_time::{Duration, Instant};
 
 pub struct RunningState {
-    pub(crate) rom_name: String,
     pub(crate) nes_rom: core::NesRom,
 
     pub(crate) system: core::System,
@@ -82,7 +81,7 @@ impl RunningState {
     fn save_game(&mut self) {
         save_game(
             &self.nes_rom,
-            self.system.mapper_ref(),
+            self.system.mapper(),
             self.platform.as_ref(),
             &self.proxy,
         );
@@ -97,11 +96,12 @@ impl RunningState {
             };
             for _ in 0..frame_to_run {
                 self.update_counter.update();
-                while !self.system.tick(&mut self.output) {
+                while !self.system.ppu().frame_ready() {
+                    self.system.tick(&mut self.output);
                     self.auto_ab.process_tick(self.system.controller1_mut());
 
                     // save if enough frames have passed
-                    let current_frame = self.system.current_frame();
+                    let current_frame = self.system.ppu().current_frame();
                     if current_frame != self.last_save
                         && current_frame.is_multiple_of(C::TARGET_FPS * C::SAVE_INTERVAL)
                     {
@@ -109,7 +109,7 @@ impl RunningState {
                         self.last_save = current_frame;
                     }
                 }
-                self.system.clear_frame_ready();
+                self.system.ppu_mut().clear_frame_ready();
             }
         }
     }
@@ -339,7 +339,7 @@ impl RunningState {
 
             if self.main_window_helper.key_pressed(KeyCode::KeyS) {
                 self.pattern_window
-                    .show(self.system.mapper_ref(), event_loop, 4);
+                    .show(self.system.mapper(), event_loop, 4);
 
                 self.display_message("Displayed pattern window");
             }
@@ -411,7 +411,7 @@ impl State for RunningState {
                 self.render_counter.update();
                 self.platform.set_title(
                     self.main_window(),
-                    &self.rom_name,
+                    &self.nes_rom.rom_name,
                     self.render_counter.current_fps(),
                     self.update_counter.current_fps(),
                 );
@@ -444,7 +444,7 @@ impl State for RunningState {
                 }) {
                 Ok(decoded) => {
                     info!("Read save file");
-                    self.system.set_prg_ram(&decoded);
+                    self.system.mapper_mut().set_prg_ram(&decoded);
                 }
                 Err(e) => {
                     self.display_message("Load save failed");

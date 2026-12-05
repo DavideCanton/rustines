@@ -115,12 +115,6 @@ impl Registers {
     gen_methods!(get_i, set_i);
 }
 
-impl Default for Registers {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 impl fmt::Debug for Registers {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Registers")
@@ -140,7 +134,7 @@ mod tests {
 
     #[test]
     fn test_num_n() {
-        let mut reg = Registers::default();
+        let mut reg = Registers::new();
         assert!(!reg.get_n());
 
         reg.update_nz_flags(0xFF);
@@ -152,7 +146,7 @@ mod tests {
 
     #[test]
     fn test_num_z() {
-        let mut reg = Registers::default();
+        let mut reg = Registers::new();
         assert!(!reg.get_z());
 
         reg.update_nz_flags(0x0);
@@ -164,61 +158,37 @@ mod tests {
 
     #[test]
     fn test_z() {
-        _run_test(
-            &mut Registers::default(),
-            Registers::get_z,
-            Registers::set_z,
-        );
+        _run_test(&mut Registers::new(), Registers::get_z, Registers::set_z);
     }
 
     #[test]
     fn test_n() {
-        _run_test(
-            &mut Registers::default(),
-            Registers::get_n,
-            Registers::set_n,
-        );
+        _run_test(&mut Registers::new(), Registers::get_n, Registers::set_n);
     }
 
     #[test]
     fn test_c() {
-        _run_test(
-            &mut Registers::default(),
-            Registers::get_c,
-            Registers::set_c,
-        );
+        _run_test(&mut Registers::new(), Registers::get_c, Registers::set_c);
     }
 
     #[test]
     fn test_v() {
-        _run_test(
-            &mut Registers::default(),
-            Registers::get_v,
-            Registers::set_v,
-        );
+        _run_test(&mut Registers::new(), Registers::get_v, Registers::set_v);
     }
 
     #[test]
     fn test_i() {
-        _run_test(
-            &mut Registers::default(),
-            Registers::get_i,
-            Registers::set_i,
-        );
+        _run_test(&mut Registers::new(), Registers::get_i, Registers::set_i);
     }
 
     #[test]
     fn test_d() {
-        _run_test(
-            &mut Registers::default(),
-            Registers::get_d,
-            Registers::set_d,
-        );
+        _run_test(&mut Registers::new(), Registers::get_d, Registers::set_d);
     }
 
     #[test]
     fn test_b_is_synthesized_when_exporting_p() {
-        let mut registers = Registers::default();
+        let mut registers = Registers::new();
         registers.set_c(true);
 
         assert_eq!(registers.get_p(), 0x21);
@@ -229,7 +199,7 @@ mod tests {
 
     #[test]
     fn test_b_is_not_persisted_when_importing_p() {
-        let mut registers = Registers::default();
+        let mut registers = Registers::new();
         registers.set_p(0xFF);
 
         assert_eq!(registers.get_p(), 0xEF);

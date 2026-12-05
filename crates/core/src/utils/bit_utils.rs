@@ -1,5 +1,3 @@
-#![allow(clippy::just_underscores_and_digits)]
-
 /// Converts the two values provided `low` and `high` to an `u16`
 #[inline(always)]
 pub fn to_u16(low: u8, high: u8) -> u16 {
@@ -75,16 +73,15 @@ impl TryFrom<u8> for BitIndex {
 
 impl From<BitIndex> for u8 {
     fn from(value: BitIndex) -> Self {
-        use BitIndex::*;
         match value {
-            _0 => 0,
-            _1 => 1,
-            _2 => 2,
-            _3 => 3,
-            _4 => 4,
-            _5 => 5,
-            _6 => 6,
-            _7 => 7,
+            BitIndex::_0 => 0,
+            BitIndex::_1 => 1,
+            BitIndex::_2 => 2,
+            BitIndex::_3 => 3,
+            BitIndex::_4 => 4,
+            BitIndex::_5 => 5,
+            BitIndex::_6 => 6,
+            BitIndex::_7 => 7,
         }
     }
 }
@@ -122,16 +119,15 @@ impl TryFrom<u8> for BitCount {
 
 impl From<BitCount> for u8 {
     fn from(value: BitCount) -> Self {
-        use BitCount::*;
         match value {
-            _1 => 1,
-            _2 => 2,
-            _3 => 3,
-            _4 => 4,
-            _5 => 5,
-            _6 => 6,
-            _7 => 7,
-            _8 => 8,
+            BitCount::_1 => 1,
+            BitCount::_2 => 2,
+            BitCount::_3 => 3,
+            BitCount::_4 => 4,
+            BitCount::_5 => 5,
+            BitCount::_6 => 6,
+            BitCount::_7 => 7,
+            BitCount::_8 => 8,
         }
     }
 }
@@ -216,7 +212,6 @@ impl BitManip for u8 {
 }
 
 #[cfg(test)]
-#[allow(clippy::assertions_on_constants)]
 mod tests {
     use super::*;
     use BitCount as BC;

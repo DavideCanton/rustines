@@ -18,8 +18,8 @@ pub struct Noise {
     envelope: Envelope,
 }
 
-impl Default for Noise {
-    fn default() -> Self {
+impl Noise {
+    pub fn new() -> Self {
         Self {
             length_counter: LengthCounter::default(),
             noise_mode: false,
@@ -30,9 +30,6 @@ impl Default for Noise {
             envelope: Envelope::default(),
         }
     }
-}
-
-impl Noise {
     pub fn update_1(&mut self, value: u8) {
         self.envelope.update(
             value.get_bit(BitIndex::_5),

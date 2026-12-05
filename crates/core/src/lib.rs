@@ -11,7 +11,6 @@ pub use arch::{
     },
     bus::Controller2,
     controller::{NesController, NesKey},
-    cpu::Cpu,
     debug_utils,
     mappers::mapper::{Mapper, MapperBox},
     ppu::Ppu,

@@ -12,3 +12,6 @@ pollster = "1"
 rustines_core = { path = "../core" }
 rustines_gui = { path = "../gui" }
 winit = { workspace = true }
+
+[lints]
+workspace = true

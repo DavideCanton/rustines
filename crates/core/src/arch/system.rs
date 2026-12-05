@@ -1,7 +1,7 @@
 use crate::{
-    Apu, AudioOutput, AudioOutputBox, Controller2, Cpu, Mapper, MapperBox, NesController, NoAudio,
+    Apu, AudioOutput, AudioOutputBox, Controller2, Mapper, MapperBox, NesController, NoAudio,
     NoVideo, Ppu, VideoOutput, VideoOutputBox,
-    arch::{bus::Bus, zapper::Zapper},
+    arch::{bus::Bus, cpu::Cpu, zapper::Zapper},
 };
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_big_array::BigArray;
@@ -103,11 +103,9 @@ impl System {
         self.dmc_dma_state = DmcDmaState::NotRunning;
     }
 
-    pub fn tick(&mut self, output: &mut Output) -> bool {
+    pub fn tick(&mut self, output: &mut Output) {
         let (cpu, bus) = self.split_mut(output);
         cpu.tick(bus);
-
-        self.ppu.frame_ready()
     }
 
     pub fn enable_tracing(&mut self, value: bool) {
@@ -139,8 +137,12 @@ impl System {
         &self.cpu
     }
 
-    pub fn mapper_ref(&self) -> &dyn Mapper {
+    pub fn mapper(&self) -> &dyn Mapper {
         self.mapper.as_ref()
+    }
+
+    pub fn mapper_mut(&mut self) -> &mut dyn Mapper {
+        self.mapper.as_mut()
     }
 
     pub fn ppu(&self) -> &Ppu {
@@ -165,6 +167,7 @@ impl System {
             Controller2::Zapper(_) => None,
         }
     }
+
     pub fn zapper_mut(&mut self) -> Option<&mut Zapper> {
         match &mut self.controller2 {
             Controller2::Zapper(zapper) => Some(zapper),
@@ -177,18 +180,6 @@ impl System {
             zapper.set_input(position, trigger_pressed);
             self.ppu.set_zapper_position(position);
         }
-    }
-
-    pub fn current_frame(&self) -> u64 {
-        self.ppu.current_frame()
-    }
-
-    pub fn clear_frame_ready(&mut self) {
-        self.ppu.clear_frame_ready();
-    }
-
-    pub fn set_prg_ram(&mut self, decoded: &[u8]) {
-        self.mapper.set_prg_ram(decoded);
     }
 }
 

@@ -1,7 +1,6 @@
 use log::trace;
 
 use crate::{
-    Mapper,
     arch::{
         apu::Apu,
         controller::NesController,
@@ -29,23 +28,22 @@ impl Controller2 {
 }
 
 pub struct Bus<'a> {
-    nes_ram: &'a mut NesRam,
-    ppu: &'a mut Ppu,
-    apu: &'a mut Apu,
-    mapper: &'a mut MapperBox,
-    controller1: &'a mut NesController,
-    controller2: &'a mut Controller2,
-    open_bus_value: &'a mut u8,
-    total_cycles: &'a mut usize,
-    oam_dma_state: &'a mut OamDmaState,
-    dmc_dma_state: &'a mut DmcDmaState,
-    cycles_cnt: usize,
-    tracing_enabled: bool,
-    output: &'a mut Output,
+    pub(crate) nes_ram: &'a mut NesRam,
+    pub(crate) ppu: &'a mut Ppu,
+    pub(crate) apu: &'a mut Apu,
+    pub(crate) mapper: &'a mut MapperBox,
+    pub(crate) controller1: &'a mut NesController,
+    pub(crate) controller2: &'a mut Controller2,
+    pub(crate) open_bus_value: &'a mut u8,
+    pub(crate) total_cycles: &'a mut usize,
+    pub(crate) oam_dma_state: &'a mut OamDmaState,
+    pub(crate) dmc_dma_state: &'a mut DmcDmaState,
+    pub(crate) cycles_cnt: usize,
+    pub(crate) tracing_enabled: bool,
+    pub(crate) output: &'a mut Output,
 }
 
 impl<'a> Bus<'a> {
-    #[allow(clippy::too_many_arguments)]
     pub fn new(
         nes_ram: &'a mut NesRam,
         ppu: &'a mut Ppu,
@@ -120,12 +118,11 @@ impl<'a> Bus<'a> {
         self.cycles_cnt += 1;
         *self.total_cycles += 1;
 
-        let mapper = self.mapper.as_mut();
         if self.tracing_enabled {
             trace!("Advancing PPU x 3 AND APU x 1");
         }
         for _ in 0..3 {
-            self.ppu.tick(mapper, self.output.video_mut());
+            self.ppu.tick(self.mapper.as_mut(), self.output.video_mut());
         }
 
         self.apu_tick();
@@ -295,38 +292,6 @@ impl<'a> Bus<'a> {
             let _ = self.read(dummy_addr);
         }
         DummyReadResult::new(raw_addr, boundary_crossed)
-    }
-
-    pub(crate) fn oam_dma_state(&self) -> &OamDmaState {
-        self.oam_dma_state
-    }
-
-    pub(crate) fn dmc_dma_state(&self) -> &DmcDmaState {
-        self.dmc_dma_state
-    }
-
-    pub(crate) fn oam_dma_state_mut(&mut self) -> &mut OamDmaState {
-        self.oam_dma_state
-    }
-
-    pub(crate) fn dmc_dma_state_mut(&mut self) -> &mut DmcDmaState {
-        self.dmc_dma_state
-    }
-
-    pub(crate) fn ppu_mut(&mut self) -> &mut Ppu {
-        self.ppu
-    }
-
-    pub(crate) fn apu(&self) -> &Apu {
-        self.apu
-    }
-
-    pub(crate) fn apu_mut(&mut self) -> &mut Apu {
-        self.apu
-    }
-
-    pub(crate) fn mapper(&self) -> &dyn Mapper {
-        self.mapper.as_ref()
     }
 }
 

@@ -23,3 +23,6 @@ web-time = { workspace = true }
 winit = { workspace = true }
 winit_input_helper = { workspace = true }
 zstd = "0.14.4"
+
+[lints]
+workspace = true

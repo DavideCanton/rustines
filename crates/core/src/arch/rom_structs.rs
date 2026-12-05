@@ -141,6 +141,7 @@ impl From<&[u8; 16]> for INesHeader {
 }
 
 pub struct NesRom {
+    pub rom_name: String,
     pub header: INesHeader,
     pub file_path: Option<PathBuf>,
 }
@@ -148,6 +149,11 @@ pub struct NesRom {
 impl NesRom {
     pub fn new(path: Option<&Path>, header: INesHeader) -> Self {
         NesRom {
+            rom_name: path
+                .and_then(|r| r.file_name())
+                .and_then(|n| n.to_str())
+                .map(|s| s.to_string())
+                .unwrap_or_else(|| "<unnamed>".to_string()),
             header,
             file_path: path.map(|p| p.to_owned()),
         }

@@ -942,12 +942,6 @@ impl Ppu {
     }
 }
 
-impl Default for Ppu {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 /// Computes the VRAM address for a given palette and pixel.
 fn compute_palette_vram_address(palette: u8, pixel: u8) -> u16 {
     let mut offset: u16 = 0;

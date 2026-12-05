@@ -33,9 +33,7 @@ pub struct App {
 }
 
 impl App {
-    #[allow(clippy::too_many_arguments)]
     pub fn new<P: Platform + 'static>(
-        rom_name: String,
         nes_rom: core::NesRom,
         mapper: core::MapperBox,
         trace_boot: bool,
@@ -47,7 +45,6 @@ impl App {
     ) -> Self {
         App {
             state: Some(Box::new(InitializingState::new(
-                rom_name,
                 nes_rom,
                 mapper,
                 trace_boot,

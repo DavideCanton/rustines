@@ -26,7 +26,6 @@ use crate::{
 use web_time::{Duration, Instant};
 
 pub struct InitializingState {
-    rom_name: String,
     nes_rom: core::NesRom,
     mapper: core::MapperBox,
     trace_boot: bool,
@@ -42,9 +41,7 @@ pub struct InitializingState {
 }
 
 impl InitializingState {
-    #[allow(clippy::too_many_arguments)]
     pub fn new(
-        rom_name: String,
         nes_rom: core::NesRom,
         mapper: core::MapperBox,
         trace_boot: bool,
@@ -55,7 +52,6 @@ impl InitializingState {
         proxy: AppEventLoopProxy,
     ) -> Self {
         Self {
-            rom_name,
             nes_rom,
             mapper,
             trace_boot,
@@ -121,7 +117,6 @@ impl InitializingState {
         }
 
         let new_state = RunningState {
-            rom_name: self.rom_name,
             nes_rom: self.nes_rom,
             render_counter: FpsCounter::new(),
             update_counter: FpsCounter::new(),

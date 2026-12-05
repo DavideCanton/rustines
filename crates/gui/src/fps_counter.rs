@@ -42,12 +42,6 @@ impl FpsCounter {
     }
 }
 
-impl Default for FpsCounter {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use std::{thread::sleep, time::Duration};
@@ -63,7 +57,7 @@ mod tests {
 
     #[test]
     fn test_default() {
-        let counter = FpsCounter::default();
+        let counter = FpsCounter::new();
         let counter2 = FpsCounter::new();
 
         assert_eq!(counter.frame_count, counter2.frame_count);

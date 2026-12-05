@@ -26,3 +26,7 @@ web-sys = { version = "0.3", features = [
     "HtmlCanvasElement",
     "Storage"
 ] }
+
+[workspace.lints.clippy]
+new_without_default = "allow"
+too_many_arguments = "allow"

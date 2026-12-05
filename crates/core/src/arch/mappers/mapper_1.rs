@@ -28,9 +28,9 @@ bitfield! {
     pub chr_bank_mode, set_chr_bank_mode: 4;
 }
 
-impl Default for ControlRegister {
-    fn default() -> Self {
-        ControlRegister(0x0C)
+impl ControlRegister {
+    pub fn new() -> Self {
+        Self(0x0C)
     }
 }
 
@@ -67,7 +67,7 @@ impl Mapper1 {
             last_prg_bank,
             count: 0,
             shift_register: 0,
-            ctrl_register: ControlRegister::default(),
+            ctrl_register: ControlRegister::new(),
             chr_1_reg: 0,
             chr_2_reg: 0,
             prg_reg: 0,
@@ -98,7 +98,7 @@ impl Mapper for Mapper1 {
     fn reset(&mut self) {
         self.count = 0;
         self.shift_register = 0;
-        self.ctrl_register = ControlRegister::default();
+        self.ctrl_register = ControlRegister::new();
         self.chr_1_reg = 0;
         self.chr_2_reg = 0;
         self.prg_reg = 0;

@@ -63,7 +63,7 @@ pub fn dump_pattern_tables(mapper: &dyn Mapper, scale: usize, save_file: bool) -
 }
 
 pub fn debug_dump_nametables(system: &System) {
-    let mapper: &dyn Mapper = system.mapper_ref();
+    let mapper = system.mapper();
     let ppu = system.ppu();
 
     for (nt, base) in [0x2000, 0x2400, 0x2800, 0x2C00].iter().enumerate() {
@@ -91,7 +91,7 @@ pub fn debug_dump_nametables(system: &System) {
 }
 
 pub fn debug_dump_attribute_tables(system: &System) {
-    let mapper: &dyn Mapper = system.mapper_ref();
+    let mapper = system.mapper();
     let ppu = system.ppu();
     let mode = mapper.mirroring_mode();
 

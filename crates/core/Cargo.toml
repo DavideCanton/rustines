@@ -21,3 +21,6 @@ num-complex = "0.4"
 rand = "0.10"
 rustfft = "6.1"
 test-case = "3.1"
+
+[lints]
+workspace = true

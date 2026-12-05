@@ -57,8 +57,8 @@ impl Apu {
         Self {
             pulse1: Pulse::new(true),
             pulse2: Pulse::new(false),
-            triangle: Triangle::default(),
-            noise: Noise::default(),
+            triangle: Triangle::new(),
+            noise: Noise::new(),
             dmc: Dmc::new(),
             irq_disabled: false,
             mode: ApuMode::FourStep,
@@ -70,7 +70,7 @@ impl Apu {
             cpu_cycle_count: 0,
 
             sample_accumulator: 0,
-            mixer: Mixer::default(),
+            mixer: Mixer::new(),
         }
     }
 
@@ -264,11 +264,5 @@ impl Apu {
 
     pub fn mixer_mut(&mut self) -> &mut Mixer {
         &mut self.mixer
-    }
-}
-
-impl Default for Apu {
-    fn default() -> Self {
-        Self::new()
     }
 }

@@ -36,9 +36,3 @@ impl Zapper {
         value
     }
 }
-
-impl Default for Zapper {
-    fn default() -> Self {
-        Self::new()
-    }
-}
