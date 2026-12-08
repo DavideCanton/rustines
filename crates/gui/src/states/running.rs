@@ -115,13 +115,12 @@ impl RunningState {
     }
 
     fn handle_inputs(&mut self, event_loop: &ActiveEventLoop) {
-        let input = &mut self.main_window_helper;
+        self.main_window_helper.end_step();
 
-        input.end_step();
+        let esc_pressed = self.platform.esc_pressed_enabled()
+            && self.main_window_helper.key_pressed(KeyCode::Escape);
 
-        let esc_pressed = self.platform.esc_pressed_enabled() && input.key_pressed(KeyCode::Escape);
-
-        if esc_pressed || input.close_requested() {
+        if esc_pressed || self.main_window_helper.close_requested() {
             self.save_game();
             if self.platform.should_exit() {
                 event_loop.exit();
@@ -129,16 +128,13 @@ impl RunningState {
         } else {
             self.handle_special_keys(event_loop);
 
-            // reborrow
-            let input = &self.main_window_helper;
-
             handle_input_keys(
-                input,
+                &self.main_window_helper,
                 self.system.controller1_mut(),
                 self.input_map.key_map_1(),
             );
             if let Some(ctrl2) = self.system.controller2_mut() {
-                handle_input_keys(input, ctrl2, self.input_map.key_map_2());
+                handle_input_keys(&self.main_window_helper, ctrl2, self.input_map.key_map_2());
             }
 
             if self.system.zapper_mut().is_some() && self.zapper_needs_update {
@@ -201,70 +197,41 @@ impl RunningState {
         if self.main_window_helper.held_shift() {
             if self.main_window_helper.key_pressed(KeyCode::F12) {
                 self.auto_ab.toggle();
-                if self.auto_ab.active {
-                    self.display_message("Auto-A/B mode enabled");
-                } else {
-                    self.display_message("Auto-A/B mode disabled");
-                }
+                self.display_enabled_message("auto A/B mode", self.auto_ab.active);
             }
 
             if self.main_window_helper.key_pressed(KeyCode::Digit1) {
                 let enabled = self.system.apu_mut().mixer_mut().pulse1().toggle();
-                self.display_message(&format!(
-                    "{} pulse 1",
-                    if enabled { "Enabled" } else { "Disabled" }
-                ));
+                self.display_enabled_message("pulse 1", enabled);
             }
             if self.main_window_helper.key_pressed(KeyCode::Digit2) {
                 let enabled = self.system.apu_mut().mixer_mut().pulse2().toggle();
-                self.display_message(&format!(
-                    "{} pulse 2",
-                    if enabled { "Enabled" } else { "Disabled" }
-                ));
+                self.display_enabled_message("pulse 2", enabled);
             }
             if self.main_window_helper.key_pressed(KeyCode::Digit3) {
                 let enabled = self.system.apu_mut().mixer_mut().triangle().toggle();
-                self.display_message(&format!(
-                    "{} triangle",
-                    if enabled { "Enabled" } else { "Disabled" }
-                ));
+                self.display_enabled_message("triangle", enabled);
             }
             if self.main_window_helper.key_pressed(KeyCode::Digit4) {
                 let enabled = self.system.apu_mut().mixer_mut().noise().toggle();
-
-                self.display_message(&format!(
-                    "{} noise",
-                    if enabled { "Enabled" } else { "Disabled" }
-                ));
+                self.display_enabled_message("noise", enabled);
             }
             if self.main_window_helper.key_pressed(KeyCode::Digit5) {
                 let enabled = self.system.apu_mut().mixer_mut().dmc().toggle();
-                self.display_message(&format!(
-                    "{} dmc",
-                    if enabled { "Enabled" } else { "Disabled" }
-                ));
+                self.display_enabled_message("dmc", enabled);
             }
             if self.main_window_helper.key_pressed(KeyCode::Digit0) {
                 let enabled = self.system.apu_mut().mixer_mut().toggle_all();
-                self.display_message(&format!(
-                    "{} all audio channels",
-                    if enabled { "Enabled" } else { "Disabled" }
-                ));
+                self.display_enabled_message("all audio channels", enabled);
             }
 
             if self.main_window_helper.key_pressed(KeyCode::Digit6) {
                 let enabled = self.system.ppu_mut().toggle_sprite_render();
-                self.display_message(&format!(
-                    "{} sprite rendering",
-                    if enabled { "Enabled" } else { "Disabled" }
-                ));
+                self.display_enabled_message("sprite rendering", enabled);
             }
             if self.main_window_helper.key_pressed(KeyCode::Digit7) {
                 let enabled = self.system.ppu_mut().toggle_background_render();
-                self.display_message(&format!(
-                    "{} background rendering",
-                    if enabled { "Enabled" } else { "Disabled" }
-                ));
+                self.display_enabled_message("background rendering", enabled);
             }
 
             if self.main_window_helper.key_pressed(KeyCode::KeyR) {
@@ -272,6 +239,14 @@ impl RunningState {
                 self.display_message("Resetting");
             }
         }
+    }
+
+    fn display_enabled_message(&mut self, name: &str, flag: bool) {
+        self.display_message(&format!(
+            "{} {}",
+            if flag { "Enabled" } else { "Disabled" },
+            name,
+        ));
     }
 
     fn display_message(&mut self, msg: &str) {
@@ -348,14 +323,20 @@ impl RunningState {
 
     fn update_zapper_input(&mut self) {
         let size = self.main_window.inner_size();
-        let position = self.cursor_position.and_then(|(x, y)| {
-            (size.width > 0 && size.height > 0).then(|| {
-                (
-                    (x * f64::from(C::INNER_SIZE.width) / f64::from(size.width)) as usize,
-                    (y * f64::from(C::INNER_SIZE.height) / f64::from(size.height)) as usize,
-                )
+
+        let position = if size.width > 0 && size.height > 0 {
+            self.cursor_position.map(|(x, y)| {
+                let w_ratio = (C::INNER_SIZE.width as f64) / (size.width as f64);
+                let h_ratio = (C::INNER_SIZE.height as f64) / (size.height as f64);
+
+                let new_x = (x * w_ratio) as usize;
+                let new_y = (y * h_ratio) as usize;
+
+                (new_x, new_y)
             })
-        });
+        } else {
+            None
+        };
 
         self.system
             .set_zapper_input(position, self.zapper_trigger_pressed);
