@@ -141,6 +141,7 @@ impl InitializingState {
             platform: self.platform,
             gilrs: self.gilrs,
             output: Output::new(video, audio),
+            continuous_dump_nt: false,
         };
 
         Box::new(new_state)

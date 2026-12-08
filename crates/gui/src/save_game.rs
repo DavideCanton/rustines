@@ -1,5 +1,6 @@
 use std::path::Path;
 
+use crate::constants as C;
 use log::info;
 use rustines_core as core;
 
@@ -40,7 +41,12 @@ pub fn save_state(
     platform: &dyn Platform,
 ) {
     if let Some(path) = nes_rom.file_path.as_ref() {
-        let bytes = rmp_serde::to_vec(system).expect("Cannot create save state");
+        let bytes = (if C::NAMED_SAVE {
+            rmp_serde::to_vec_named(system)
+        } else {
+            rmp_serde::to_vec(system)
+        })
+        .expect("Cannot create save state");
 
         match zstd::encode_all(bytes.as_slice(), SAVE_COMPRESSION_LEVEL) {
             Ok(compressed) => platform.start_write_binary_file(

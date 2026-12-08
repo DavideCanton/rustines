@@ -1,8 +1,8 @@
-use std::{collections::HashSet, fs::File, sync::Arc};
+use std::{collections::HashSet, fs::File, io, sync::Arc};
 
 use gilrs::{EventType, Gilrs};
 use log::{error, info, warn};
-use rustines_core::{self as core, arch::system::Output};
+use rustines_core::{self as core, arch::system::Output, debug_utils::debug_dump_nametables};
 use winit::{
     event::{ElementState, MouseButton, WindowEvent},
     event_loop::{ActiveEventLoop, ControlFlow},
@@ -57,6 +57,8 @@ pub struct RunningState {
     pub(crate) gilrs: Option<Gilrs>,
     pub(crate) platform: PlatformBox,
     pub(crate) output: Output,
+
+    pub(crate) continuous_dump_nt: bool,
 }
 
 impl RunningState {
@@ -99,15 +101,21 @@ impl RunningState {
                 while !self.system.ppu().frame_ready() {
                     self.system.tick(&mut self.output);
                     self.auto_ab.process_tick(self.system.controller1_mut());
+                }
 
-                    // save if enough frames have passed
-                    let current_frame = self.system.ppu().current_frame();
-                    if current_frame != self.last_save
-                        && current_frame.is_multiple_of(C::TARGET_FPS * C::SAVE_INTERVAL)
-                    {
-                        self.save_game();
-                        self.last_save = current_frame;
-                    }
+                // save if enough frames have passed
+                let current_frame = self.system.ppu().current_frame();
+                if current_frame != self.last_save
+                    && current_frame.is_multiple_of(C::TARGET_FPS * C::SAVE_INTERVAL)
+                {
+                    self.save_game();
+                    self.last_save = current_frame;
+                }
+
+                if self.continuous_dump_nt && current_frame.is_multiple_of(C::TARGET_FPS) {
+                    File::create("nametables.txt")
+                        .map(|f| debug_dump_nametables(&self.system, f))
+                        .unwrap_or(());
                 }
                 self.system.ppu_mut().clear_frame_ready();
             }
@@ -271,7 +279,7 @@ impl RunningState {
             }
 
             if self.main_window_helper.key_pressed(KeyCode::KeyD) {
-                core::debug_utils::debug_dump_nametables(&self.system);
+                core::debug_utils::debug_dump_nametables(&self.system, io::stdout());
                 core::debug_utils::debug_dump_attribute_tables(&self.system);
                 self.display_message("Dumped NT + AT");
             }
@@ -317,6 +325,11 @@ impl RunningState {
                     .show(self.system.mapper(), event_loop, 4);
 
                 self.display_message("Displayed pattern window");
+            }
+
+            if self.main_window_helper.key_pressed(KeyCode::KeyM) {
+                self.continuous_dump_nt = !self.continuous_dump_nt;
+                self.display_enabled_message("nametable dump", self.continuous_dump_nt);
             }
         }
     }
@@ -441,7 +454,6 @@ impl State for RunningState {
                     })
                     .and_then(|decoded| {
                         rmp_serde::from_slice::<core::System>(&decoded)
-                            // rmp_serde::from_slice::<core::System>(&decoded)
                             .map_err(|e| format!("Load state deserialize failed: {e})"))
                     }) {
                     Ok(system) => {

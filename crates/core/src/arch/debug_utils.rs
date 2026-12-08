@@ -62,32 +62,34 @@ pub fn dump_pattern_tables(mapper: &dyn Mapper, scale: usize, save_file: bool) -
     buf
 }
 
-pub fn debug_dump_nametables(system: &System) {
+pub fn debug_dump_nametables(system: &System, mut writer: impl Write) {
     let mapper = system.mapper();
     let ppu = system.ppu();
 
     for (nt, base) in [0x2000, 0x2400, 0x2800, 0x2C00].iter().enumerate() {
-        println!("\n=== DUMP NAMETABLE {nt} (0x{base:04X}) ===");
+        writeln!(writer, "\n=== DUMP NAMETABLE {nt} (0x{base:04X}) ===");
 
-        print!("     ");
+        write!(writer, "     ");
         for col in 0..32 {
-            print!("{:02X} ", col);
+            write!(writer, "{:02X} ", col);
         }
-        println!("\n{}", "-".repeat(100));
+        writeln!(writer, "\n{}", "-".repeat(100));
 
         for row in 0..30 {
-            print!("{:02X} | ", row);
+            write!(writer, "{:02X} | ", row);
 
             for col in 0..32 {
                 let rel_addr = row * 32 + col;
                 let ppu_address = base + rel_addr;
                 let tile_index = ppu.vram_read(ppu_address, mapper);
-                print!("{:02X} ", tile_index);
+                write!(writer, "{:02X} ", tile_index);
             }
-            println!();
+            writeln!(writer);
         }
-        println!("=================================\n");
+        writeln!(writer, "=================================\n");
     }
+
+    writer.flush();
 }
 
 pub fn debug_dump_attribute_tables(system: &System) {

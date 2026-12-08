@@ -23,9 +23,6 @@ pub const SAVE_COMPRESSION_LEVEL: i32 = 0;
 /// File extension for game save files.
 pub const SAVE_GAME_EXTENSION: &str = "sav";
 
-/// File extension for state save files.
-pub const SAVE_STATE_EXTENSION: &str = "sst";
-
 /// Target frames per second for the application loop.
 pub const TARGET_FPS: u64 = 60;
 /// Interval in seconds between automatic game saves.
@@ -44,3 +41,9 @@ pub const MESSAGE_LOCATION: MessageLocation = MessageLocation::TopLeft;
 
 // Default popup font size
 pub const MESSAGE_FONT_SIZE: f32 = 8.0;
+
+// If true, uses named msgpack to save state. More readable but consumes more space.
+pub const NAMED_SAVE: bool = false;
+
+/// File extension for state save files.
+pub const SAVE_STATE_EXTENSION: &str = if NAMED_SAVE { "nst" } else { "sst" };
