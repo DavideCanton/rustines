@@ -43,9 +43,9 @@ pub struct System {
     cpu: Cpu,
     #[serde(with = "BigArray")]
     nes_ram: NesRam,
-    ppu: Ppu,
+    pub ppu: Ppu,
     apu: Apu,
-    mapper: MapperBox,
+    pub mapper: MapperBox,
     #[serde(skip_serializing, skip_deserializing, default = "default_1")]
     controller1: NesController,
     #[serde(
@@ -143,6 +143,14 @@ impl System {
 
     pub fn mapper_mut(&mut self) -> &mut dyn Mapper {
         self.mapper.as_mut()
+    }
+
+    pub fn ram(&self) -> &NesRam {
+        &self.nes_ram
+    }
+
+    pub fn ram_mut(&mut self) -> &mut NesRam {
+        &mut self.nes_ram
     }
 
     pub fn ppu(&self) -> &Ppu {

@@ -7,6 +7,7 @@ mod input;
 mod pattern_window;
 mod platform;
 mod save_game;
+mod script;
 mod states;
 mod types;
 mod utils;

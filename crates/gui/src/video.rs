@@ -1,11 +1,13 @@
-use std::{fs::File, io::Write};
+use std::{collections::HashMap, fs::File, io::Write};
 
 use fontdue::{
     Font, FontSettings,
     layout::{CoordinateSystem, GlyphPosition, Layout, TextStyle},
 };
 use pixels::Pixels;
-use rustines_core::{MessageLocation, VideoOutput, arch::utils::generate_ppm};
+use rustines_core::{
+    MessageLocation, VideoOutput, arch::utils::generate_ppm, video::MessageHandle,
+};
 use web_time::{Duration, Instant};
 
 const FONT_PADDING: usize = 1;
@@ -27,10 +29,16 @@ struct RenderedBox {
     height: usize,
 }
 
-struct RenderCache {
+struct RenderItem {
     glyphs: Vec<RenderedGlyph>,
     text_box: RenderedBox,
-    until: Instant,
+    until: Option<Instant>,
+}
+
+impl RenderItem {
+    fn is_valid(&self) -> bool {
+        self.until.map(|v| Instant::now() <= v).unwrap_or(true)
+    }
 }
 
 pub struct PixelsVideoOutput {
@@ -40,7 +48,7 @@ pub struct PixelsVideoOutput {
     height: usize,
     font: Font,
     layout: Layout,
-    cache: Option<RenderCache>,
+    texts: HashMap<MessageHandle, RenderItem>,
 }
 
 impl PixelsVideoOutput {
@@ -56,57 +64,16 @@ impl PixelsVideoOutput {
             height,
             font,
             layout,
-            cache: None,
-        }
-    }
-
-    fn render_text(&mut self) {
-        if self.cache.is_none() {
-            return;
-        }
-
-        let cache = self.cache.as_ref().unwrap();
-        let text_box = &cache.text_box;
-
-        for y in text_box.y..text_box.y + text_box.height {
-            for x in text_box.x..text_box.x + text_box.width {
-                render_pixel_into_buf(self.pixels.frame_mut(), x, y, self.width, BG_COLOR);
-            }
-        }
-
-        for g in &cache.glyphs {
-            let w = g.glyph_pos.width;
-            let h = g.glyph_pos.height;
-            let x = text_box.x + FONT_PADDING + g.glyph_pos.x.round() as usize;
-            let y = text_box.y + FONT_PADDING + g.glyph_pos.y.round() as usize;
-
-            for by in 0..h {
-                for bx in 0..w {
-                    let alpha = g.bitmap[by * w + bx];
-                    if alpha >= 128 {
-                        let px = x + bx;
-                        let py = y + by;
-                        render_pixel_into_buf(
-                            self.pixels.frame_mut(),
-                            px,
-                            py,
-                            self.width,
-                            TEXT_COLOR,
-                        );
-                    }
-                }
-            }
+            texts: HashMap::new(),
         }
     }
 
     fn try_rendering_message(&mut self) {
-        if let Some(cache) = self.cache.as_ref() {
-            if Instant::now() <= cache.until {
-                self.render_text();
-            } else {
-                self.cache = None;
-            }
-        };
+        self.texts.retain(|_, item| item.is_valid());
+
+        for item in self.texts.values() {
+            render_text(self.pixels.frame_mut(), self.width, item);
+        }
     }
 }
 
@@ -132,9 +99,10 @@ impl VideoOutput for PixelsVideoOutput {
     fn display_message(
         &mut self,
         message: &str,
-        seconds: u64,
+        seconds: Option<u64>,
         font_size: f32,
         location: MessageLocation,
+        handle: MessageHandle,
     ) {
         self.layout.clear();
         self.layout.append(
@@ -162,19 +130,19 @@ impl VideoOutput for PixelsVideoOutput {
             + FONT_PADDING * 2)
             .min(self.height);
 
-        let x_start = if location.is_left() {
-            0
-        } else {
-            self.width.saturating_sub(width)
+        let x_start = match location {
+            MessageLocation::TopLeft | MessageLocation::BottomLeft => 0,
+            MessageLocation::Custom(x, _) => x as usize,
+            _ => self.width.saturating_sub(width),
         };
-        let y_start = if location.is_top() {
-            0
-        } else {
-            self.height.saturating_sub(height)
+        let y_start = match location {
+            MessageLocation::TopLeft | MessageLocation::TopRight => 0,
+            MessageLocation::Custom(_, y) => y as usize,
+            _ => self.height.saturating_sub(height),
         };
 
-        self.cache = Some(RenderCache {
-            until: Instant::now() + Duration::from_secs(seconds),
+        let render_item = RenderItem {
+            until: seconds.map(|s| Instant::now() + Duration::from_secs(s)),
             glyphs: glyphs
                 .into_iter()
                 .map(|g| RenderedGlyph {
@@ -188,7 +156,13 @@ impl VideoOutput for PixelsVideoOutput {
                 width,
                 height,
             },
-        })
+        };
+
+        self.texts.insert(handle, render_item);
+    }
+
+    fn hide_message(&mut self, id: MessageHandle) {
+        self.texts.remove(&id);
     }
 }
 
@@ -196,4 +170,32 @@ impl VideoOutput for PixelsVideoOutput {
 fn render_pixel_into_buf(buf: &mut [u8], x: usize, y: usize, w: usize, rgba: u32) {
     let i = (y * w + x) * 4;
     buf[i..i + 4].copy_from_slice(&rgba.to_be_bytes());
+}
+
+fn render_text(frame: &mut [u8], width: usize, item: &RenderItem) {
+    let text_box = &item.text_box;
+
+    for y in text_box.y..text_box.y + text_box.height {
+        for x in text_box.x..text_box.x + text_box.width {
+            render_pixel_into_buf(frame, x, y, width, BG_COLOR);
+        }
+    }
+
+    for g in &item.glyphs {
+        let w = g.glyph_pos.width;
+        let h = g.glyph_pos.height;
+        let x = text_box.x + FONT_PADDING + g.glyph_pos.x.round() as usize;
+        let y = text_box.y + FONT_PADDING + g.glyph_pos.y.round() as usize;
+
+        for by in 0..h {
+            for bx in 0..w {
+                let alpha = g.bitmap[by * w + bx];
+                if alpha >= 128 {
+                    let px = x + bx;
+                    let py = y + by;
+                    render_pixel_into_buf(frame, px, py, width, TEXT_COLOR);
+                }
+            }
+        }
+    }
 }

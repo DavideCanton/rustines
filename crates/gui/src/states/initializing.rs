@@ -9,21 +9,16 @@ use winit::{
     event_loop::ActiveEventLoop,
     window::{Window, WindowAttributes, WindowId},
 };
-use winit_input_helper::WinitInputHelper;
 
 use crate::{
     AppEventLoopProxy, CpalOutput, CustomEvents,
     app::CONFIG_PATH,
-    app_structs::{AutoABState, SpeedupState},
     constants as C,
-    fps_counter::FpsCounter,
     input::InputMap,
-    pattern_window::PatternTableWindow,
     platform::{PendingInputMap, PendingVideoOutput},
     save_game::load_save_game,
     states::{RunningState, State, state::PlatformBox},
 };
-use web_time::{Duration, Instant};
 
 pub struct InitializingState {
     nes_rom: core::NesRom,
@@ -116,33 +111,17 @@ impl InitializingState {
             system.enable_tracing(true);
         }
 
-        let new_state = RunningState {
-            nes_rom: self.nes_rom,
-            render_counter: FpsCounter::new(),
-            update_counter: FpsCounter::new(),
+        let new_state = RunningState::new(
+            self.nes_rom,
             system,
             input_map,
-            log_point: 1,
-            pattern_window: PatternTableWindow::new(),
             main_window,
-            pause: false,
-            main_window_helper: WinitInputHelper::new(),
-            cursor_position: None,
-            zapper_trigger_pressed: false,
-            zapper_needs_update: false,
-            frame_duration: Duration::from_nanos(1_000_000_000 / C::TARGET_FPS),
-            speedup: SpeedupState::default(),
-            auto_ab: AutoABState::new(C::AUTO_AB_TICK_INTERVAL),
-            enable_debug_keys: self.enable_debug_keys,
-            accumulator: Duration::ZERO,
-            last_frame_time: Instant::now(),
-            last_save: 0,
-            proxy: self.proxy.clone(),
-            platform: self.platform,
-            gilrs: self.gilrs,
-            output: Output::new(video, audio),
-            continuous_dump_nt: false,
-        };
+            self.enable_debug_keys,
+            self.proxy,
+            self.platform,
+            self.gilrs,
+            Output::new(video, audio),
+        );
 
         Box::new(new_state)
     }

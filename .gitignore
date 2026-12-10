@@ -33,6 +33,7 @@ __pycache__/
 .clinerules/
 
 config.json
+*.rhai
 
 web/public/generated/
 web/src/app/generated/

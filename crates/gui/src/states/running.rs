@@ -1,4 +1,4 @@
-use std::{collections::HashSet, fs::File, io, sync::Arc};
+use std::{collections::HashSet, fs::File, io, path::Path, sync::Arc};
 
 use gilrs::{EventType, Gilrs};
 use log::{error, info, warn};
@@ -19,6 +19,7 @@ use crate::{
     input::InputMap,
     pattern_window::PatternTableWindow,
     save_game::{load_save_state, save_game, save_state},
+    script::ScriptEngine,
     states::{State, state::PlatformBox},
     types::KeyMap,
 };
@@ -59,9 +60,55 @@ pub struct RunningState {
     pub(crate) output: Output,
 
     pub(crate) continuous_dump_nt: bool,
+    pub(crate) script_engine: ScriptEngine,
 }
 
 impl RunningState {
+    pub fn new(
+        nes_rom: core::NesRom,
+        system: core::System,
+        input_map: InputMap,
+        main_window: Arc<Window>,
+        enable_debug_keys: bool,
+        proxy: AppEventLoopProxy,
+        platform: PlatformBox,
+        gilrs: Option<Gilrs>,
+        output: Output,
+    ) -> Self {
+        let mut script_engine = ScriptEngine::new();
+        if let Err(e) = script_engine.load_script(Path::new("script.rhai")) {
+            warn!("Can't load script: {e:?}")
+        }
+
+        Self {
+            nes_rom,
+            render_counter: FpsCounter::new(),
+            update_counter: FpsCounter::new(),
+            system,
+            input_map,
+            log_point: 1,
+            pattern_window: PatternTableWindow::new(),
+            main_window,
+            pause: false,
+            main_window_helper: WinitInputHelper::new(),
+            cursor_position: None,
+            zapper_trigger_pressed: false,
+            zapper_needs_update: false,
+            frame_duration: Duration::from_nanos(1_000_000_000 / C::TARGET_FPS),
+            speedup: SpeedupState::default(),
+            auto_ab: AutoABState::new(C::AUTO_AB_TICK_INTERVAL),
+            enable_debug_keys,
+            accumulator: Duration::ZERO,
+            last_frame_time: Instant::now(),
+            last_save: 0,
+            proxy,
+            platform,
+            gilrs,
+            output,
+            continuous_dump_nt: false,
+            script_engine,
+        }
+    }
     pub fn main_window(&self) -> &Window {
         &self.main_window
     }
@@ -97,11 +144,19 @@ impl RunningState {
                 1
             };
             for _ in 0..frame_to_run {
+                let _ = self
+                    .script_engine
+                    .invoke_on_frame_start(&mut self.system, &mut self.output);
+
                 self.update_counter.update();
                 while !self.system.ppu().frame_ready() {
                     self.system.tick(&mut self.output);
                     self.auto_ab.process_tick(self.system.controller1_mut());
                 }
+
+                let _ = self
+                    .script_engine
+                    .invoke_on_frame_end(&mut self.system, &mut self.output);
 
                 // save if enough frames have passed
                 let current_frame = self.system.ppu().current_frame();
@@ -260,9 +315,10 @@ impl RunningState {
     fn display_message(&mut self, msg: &str) {
         self.output.video_mut().display_message(
             msg,
-            C::MESSAGE_SECONDS,
+            Some(C::MESSAGE_SECONDS),
             C::MESSAGE_FONT_SIZE,
             C::MESSAGE_LOCATION,
+            C::STATUS_MESSAGE_HANDLE,
         );
     }
 

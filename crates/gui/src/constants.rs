@@ -1,4 +1,4 @@
-use rustines_core::MessageLocation;
+use rustines_core::{MessageLocation, video::MessageHandle};
 use winit::dpi::PhysicalSize;
 
 /// The width of the inner viewport in pixels.
@@ -38,6 +38,9 @@ pub const MESSAGE_SECONDS: u64 = 5;
 
 // Popup message default location
 pub const MESSAGE_LOCATION: MessageLocation = MessageLocation::TopLeft;
+
+// Status message handle
+pub const STATUS_MESSAGE_HANDLE: MessageHandle = 0;
 
 // Default popup font size
 pub const MESSAGE_FONT_SIZE: f32 = 8.0;
