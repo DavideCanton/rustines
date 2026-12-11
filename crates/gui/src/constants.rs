@@ -50,3 +50,6 @@ pub const NAMED_SAVE: bool = false;
 
 /// File extension for state save files.
 pub const SAVE_STATE_EXTENSION: &str = if NAMED_SAVE { "nst" } else { "sst" };
+
+/// Number of seconds between each script poll
+pub const SCRIPT_POLL: u64 = 1;

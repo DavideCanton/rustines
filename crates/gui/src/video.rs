@@ -132,12 +132,12 @@ impl VideoOutput for PixelsVideoOutput {
 
         let x_start = match location {
             MessageLocation::TopLeft | MessageLocation::BottomLeft => 0,
-            MessageLocation::Custom(x, _) => x as usize,
+            MessageLocation::Custom(x, _) => x,
             _ => self.width.saturating_sub(width),
         };
         let y_start = match location {
             MessageLocation::TopLeft | MessageLocation::TopRight => 0,
-            MessageLocation::Custom(_, y) => y as usize,
+            MessageLocation::Custom(_, y) => y,
             _ => self.height.saturating_sub(height),
         };
 

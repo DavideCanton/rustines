@@ -6,7 +6,7 @@ pub enum MessageLocation {
     TopRight,
     BottomLeft,
     BottomRight,
-    Custom(u8, u8),
+    Custom(usize, usize),
 }
 
 impl MessageLocation {

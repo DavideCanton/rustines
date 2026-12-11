@@ -1,15 +1,23 @@
+#![cfg(not(target_arch = "wasm32"))]
 mod args;
 mod platform;
+mod script;
 
 use std::path::Path;
 
-use crate::args::RustinesArgs;
+use crate::{args::RustinesArgs, script::RhaiScriptEngine};
 use clap::Parser;
 use log::info;
-use rustines_gui::{App, init_logger, read_file};
+use rustines_gui::{App, ScriptEngine, ScriptEngineBox, init_logger, read_file};
 use winit::event_loop::EventLoop;
 
 const WIDTH: u32 = 1024;
+
+fn build_script_engine() -> ScriptEngineBox {
+    let mut engine = RhaiScriptEngine::new(Path::new("script.rhai"));
+    let _ = engine.reload_script();
+    Box::new(engine)
+}
 
 pub fn main() {
     let args = RustinesArgs::parse();
@@ -36,6 +44,7 @@ pub fn main() {
         WIDTH,
         platform::DesktopPlatform,
         true,
+        build_script_engine(),
         event_loop.create_proxy(),
     );
 

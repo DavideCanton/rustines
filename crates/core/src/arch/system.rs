@@ -43,9 +43,9 @@ pub struct System {
     cpu: Cpu,
     #[serde(with = "BigArray")]
     nes_ram: NesRam,
-    pub ppu: Ppu,
+    ppu: Ppu,
     apu: Apu,
-    pub mapper: MapperBox,
+    mapper: MapperBox,
     #[serde(skip_serializing, skip_deserializing, default = "default_1")]
     controller1: NesController,
     #[serde(
@@ -137,6 +137,10 @@ impl System {
         &self.cpu
     }
 
+    pub fn cpu_mut(&mut self) -> &mut Cpu {
+        &mut self.cpu
+    }
+
     pub fn mapper(&self) -> &dyn Mapper {
         self.mapper.as_ref()
     }
@@ -159,6 +163,12 @@ impl System {
 
     pub fn ppu_mut(&mut self) -> &mut Ppu {
         &mut self.ppu
+    }
+
+    /// Helper to allow calling `vram_write` from outside, since it's impossible to split borrow
+    /// of `ppu` and `mapper`.
+    pub fn ppu_vram_write(&mut self, address: u16, value: u8) {
+        self.ppu.vram_write(address, value, self.mapper.as_mut());
     }
 
     pub fn apu_mut(&mut self) -> &mut Apu {

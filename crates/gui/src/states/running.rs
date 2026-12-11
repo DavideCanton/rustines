@@ -1,4 +1,4 @@
-use std::{collections::HashSet, fs::File, io, path::Path, sync::Arc};
+use std::{collections::HashSet, fs::File, io, sync::Arc};
 
 use gilrs::{EventType, Gilrs};
 use log::{error, info, warn};
@@ -19,7 +19,7 @@ use crate::{
     input::InputMap,
     pattern_window::PatternTableWindow,
     save_game::{load_save_state, save_game, save_state},
-    script::ScriptEngine,
+    script::ScriptEngineBox,
     states::{State, state::PlatformBox},
     types::KeyMap,
 };
@@ -60,7 +60,7 @@ pub struct RunningState {
     pub(crate) output: Output,
 
     pub(crate) continuous_dump_nt: bool,
-    pub(crate) script_engine: ScriptEngine,
+    pub(crate) script_engine: ScriptEngineBox,
 }
 
 impl RunningState {
@@ -74,12 +74,8 @@ impl RunningState {
         platform: PlatformBox,
         gilrs: Option<Gilrs>,
         output: Output,
+        script_engine: ScriptEngineBox,
     ) -> Self {
-        let mut script_engine = ScriptEngine::new();
-        if let Err(e) = script_engine.load_script(Path::new("script.rhai")) {
-            warn!("Can't load script: {e:?}")
-        }
-
         Self {
             nes_rom,
             render_counter: FpsCounter::new(),
@@ -165,6 +161,10 @@ impl RunningState {
                 {
                     self.save_game();
                     self.last_save = current_frame;
+                }
+
+                if current_frame.is_multiple_of(C::TARGET_FPS * C::SCRIPT_POLL) {
+                    let _ = self.script_engine.reload_script();
                 }
 
                 if self.continuous_dump_nt && current_frame.is_multiple_of(C::TARGET_FPS) {

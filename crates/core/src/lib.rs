@@ -15,7 +15,7 @@ pub use arch::{
     mappers::mapper::{Mapper, MapperBox},
     ppu::Ppu,
     rom_structs::{INesHeader, MirroringType, NesRom},
-    system::System,
+    system::{Output, System},
 };
 pub use audio::{AudioOutput, AudioOutputBox, NoAudio};
 pub use loaders::{loader::Loader, loaders_factory::decode_loader};

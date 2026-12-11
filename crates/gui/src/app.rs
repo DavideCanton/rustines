@@ -1,5 +1,6 @@
 use crate::{
     Platform,
+    script::ScriptEngineBox,
     states::{InitializingState, State},
     types::AppEventLoopProxy,
 };
@@ -41,6 +42,7 @@ impl App {
         width: u32,
         platform: P,
         enable_debug_keys: bool,
+        script_engine: ScriptEngineBox,
         proxy: AppEventLoopProxy,
     ) -> Self {
         App {
@@ -53,6 +55,7 @@ impl App {
                 Box::new(platform),
                 enable_debug_keys,
                 proxy,
+                script_engine,
             ))),
         }
     }

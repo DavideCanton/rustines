@@ -7,7 +7,7 @@ mod video;
 use log::warn;
 use rustines_core::{self as core, MapperBox};
 
-use rustines_gui::{App, CustomEvents};
+use rustines_gui::{App, CustomEvents, NoScriptEngine};
 use std::{
     panic::{PanicHookInfo, set_hook},
     path::Path,
@@ -96,7 +96,6 @@ pub fn start_wasm(buf: &[u8], name: &str, zapper: bool) -> Result<(), JsValue> {
     let proxy = event_loop.create_proxy();
 
     let app = App::new(
-        name.to_string(),
         nes_rom,
         mapper,
         false,
@@ -104,6 +103,7 @@ pub fn start_wasm(buf: &[u8], name: &str, zapper: bool) -> Result<(), JsValue> {
         WIDTH,
         platform::WasmPlatform::new(),
         false,
+        Box::new(NoScriptEngine),
         proxy.clone(),
     );
 

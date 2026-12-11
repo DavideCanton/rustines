@@ -1,7 +1,7 @@
 mod app;
 mod app_structs;
 mod audio;
-mod constants;
+pub mod constants;
 mod fps_counter;
 mod input;
 mod pattern_window;
@@ -15,10 +15,10 @@ mod video;
 
 pub use app::{App, CustomEvents};
 pub use audio::CpalOutput;
-pub use constants::INNER_SIZE;
 pub use platform::{
     PendingInputMap, PendingVideoOutput, Platform, ReadEventConstructor, WriteEventConstructor,
 };
+pub use script::{NoScriptEngine, ScriptEngine, ScriptEngineBox};
 pub use types::AppEventLoopProxy;
 pub use utils::{TraceTargets, create_pixels, init_logger, read_file};
 pub use video::PixelsVideoOutput;

@@ -9,6 +9,7 @@ default-run = "rustines"
 clap = { workspace = true }
 log = { workspace = true }
 pollster = "1"
+rhai = "1.27"
 rustines_core = { path = "../core" }
 rustines_gui = { path = "../gui" }
 winit = { workspace = true }

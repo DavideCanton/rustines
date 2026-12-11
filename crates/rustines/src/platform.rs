@@ -3,8 +3,8 @@ use std::{cell::RefCell, fs, path::PathBuf, rc::Rc, sync::Arc};
 use log::info;
 use rustines_core::VideoOutput;
 use rustines_gui::{
-    AppEventLoopProxy, INNER_SIZE, PixelsVideoOutput, Platform, ReadEventConstructor,
-    WriteEventConstructor, create_pixels,
+    AppEventLoopProxy, PixelsVideoOutput, Platform, ReadEventConstructor, WriteEventConstructor,
+    constants::INNER_SIZE, create_pixels,
 };
 use winit::{dpi::PhysicalSize, window::Window};
 

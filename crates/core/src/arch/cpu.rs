@@ -184,6 +184,14 @@ impl Cpu {
         self.tracer.enable_tracing(tracing_enabled);
     }
 
+    pub fn registers(&self) -> &Registers {
+        &self.registers
+    }
+
+    pub fn registers_mut(&mut self) -> &mut Registers {
+        &mut self.registers
+    }
+
     fn save_state_before_interrupt(&mut self, bus: &mut Bus) {
         let pc = self.registers.pc;
         self.push16(bus, pc);

@@ -1,5 +1,5 @@
 use pixels::Pixels;
-use rustines_core::{MessageLocation, VideoOutput};
+use rustines_core::{MessageLocation, VideoOutput, video::MessageHandle};
 use rustines_gui::PixelsVideoOutput;
 use std::{fs::File, io};
 
@@ -47,11 +47,16 @@ impl VideoOutput for WasmVideoOutput {
     fn display_message(
         &mut self,
         message: &str,
-        seconds: u64,
+        seconds: Option<u64>,
         font_size: f32,
         location: MessageLocation,
+        handle: MessageHandle,
     ) {
         self.inner_video
-            .display_message(message, seconds, font_size, location);
+            .display_message(message, seconds, font_size, location, handle);
+    }
+
+    fn hide_message(&mut self, id: MessageHandle) {
+        self.inner_video.hide_message(id);
     }
 }

@@ -1,0 +1,183 @@
+use rhai::INT;
+use rustines_core::{
+    MessageLocation, Output, System,
+    arch::{cpu::Cpu, system::NesRam},
+    video::MessageHandle,
+};
+use rustines_gui::constants as C;
+
+#[derive(Clone)]
+pub struct SystemWrapper {
+    system: *mut System,
+
+    pub cpu_wrapper: CpuWrapper,
+    pub ram_wrapper: RamWrapper,
+    pub vram_wrapper: VRamWrapper,
+}
+
+impl SystemWrapper {
+    pub fn new(system: &mut System) -> Self {
+        Self {
+            system: system as *mut System,
+            cpu_wrapper: CpuWrapper::new(system.cpu_mut()),
+            ram_wrapper: RamWrapper::new(system.ram_mut()),
+            vram_wrapper: VRamWrapper::new(system),
+        }
+    }
+
+    pub fn current_frame(&mut self) -> INT {
+        self.get_system().ppu().current_frame() as INT
+    }
+
+    fn get_system(&mut self) -> &mut System {
+        unsafe { &mut *self.system }
+    }
+}
+
+#[derive(Clone)]
+pub struct CpuWrapper {
+    cpu: *mut Cpu,
+}
+
+impl CpuWrapper {
+    pub fn new(cpu: &mut Cpu) -> Self {
+        Self {
+            cpu: cpu as *mut Cpu,
+        }
+    }
+
+    pub fn get_a(&mut self) -> INT {
+        self.cpu().registers().a_reg as INT
+    }
+
+    pub fn set_a(&mut self, val: INT) {
+        self.cpu().registers_mut().a_reg = val as u8;
+    }
+
+    pub fn get_x(&mut self) -> INT {
+        self.cpu().registers().x_reg as INT
+    }
+
+    pub fn set_x(&mut self, val: INT) {
+        self.cpu().registers_mut().x_reg = val as u8;
+    }
+
+    pub fn get_y(&mut self) -> INT {
+        self.cpu().registers().y_reg as INT
+    }
+
+    pub fn set_y(&mut self, val: INT) {
+        self.cpu().registers_mut().y_reg = val as u8;
+    }
+
+    pub fn get_p(&mut self) -> INT {
+        self.cpu().registers().get_p() as INT
+    }
+
+    pub fn set_p(&mut self, val: INT) {
+        self.cpu().registers_mut().set_p(val as u8);
+    }
+
+    pub fn get_pc(&mut self) -> INT {
+        self.cpu().registers().pc as INT
+    }
+
+    pub fn set_pc(&mut self, val: INT) {
+        self.cpu().registers_mut().pc = val as u16;
+    }
+
+    pub fn get_sp(&mut self) -> INT {
+        self.cpu().registers().sp as INT
+    }
+
+    pub fn set_sp(&mut self, val: INT) {
+        self.cpu().registers_mut().sp = val as u8;
+    }
+
+    fn cpu(&mut self) -> &mut Cpu {
+        unsafe { &mut *self.cpu }
+    }
+}
+
+#[derive(Clone)]
+pub struct RamWrapper {
+    nes_ram: *mut NesRam,
+}
+
+impl RamWrapper {
+    pub fn new(ram: &mut NesRam) -> Self {
+        Self {
+            nes_ram: ram as *mut NesRam,
+        }
+    }
+
+    pub fn get_ram(&mut self, address: INT) -> INT {
+        self.ram()[address as usize] as INT
+    }
+
+    pub fn set_ram(&mut self, address: INT, value: INT) {
+        self.ram()[address as usize] = value as u8;
+    }
+
+    fn ram(&mut self) -> &mut NesRam {
+        unsafe { &mut *self.nes_ram }
+    }
+}
+
+#[derive(Clone)]
+pub struct VRamWrapper {
+    system: *mut System,
+}
+
+impl VRamWrapper {
+    pub fn new(system: &mut System) -> Self {
+        Self {
+            system: system as *mut System,
+        }
+    }
+
+    pub fn get_vram(&mut self, address: INT) -> INT {
+        let sys = self.get_system();
+        sys.ppu().vram_read(address as u16, sys.mapper()) as INT
+    }
+
+    pub fn set_vram(&mut self, address: INT, value: INT) {
+        let sys = self.get_system();
+        sys.ppu_vram_write(address as u16, value as u8);
+    }
+
+    fn get_system(&mut self) -> &mut System {
+        unsafe { &mut *self.system }
+    }
+}
+
+#[derive(Clone)]
+pub struct UIWrapper {
+    output: *mut Output,
+}
+
+impl UIWrapper {
+    pub fn new(output: &mut Output) -> Self {
+        Self {
+            output: output as *mut Output,
+        }
+    }
+
+    pub fn draw_text(&mut self, handle: INT, x: INT, y: INT, duration: INT, msg: &str) {
+        self.get_output().video_mut().display_message(
+            msg,
+            Some(duration as u64),
+            C::MESSAGE_FONT_SIZE,
+            MessageLocation::Custom(x as usize, y as usize),
+            handle as MessageHandle,
+        );
+    }
+
+    pub fn hide_text(&mut self, handle: INT) {
+        self.get_output().video_mut().hide_message(handle as u64);
+    }
+
+    fn get_output(&mut self) -> &mut Output {
+        unsafe { &mut *self.output }
+    }
+}

@@ -17,6 +17,7 @@ use crate::{
     input::InputMap,
     platform::{PendingInputMap, PendingVideoOutput},
     save_game::load_save_game,
+    script::ScriptEngineBox,
     states::{RunningState, State, state::PlatformBox},
 };
 
@@ -26,6 +27,7 @@ pub struct InitializingState {
     trace_boot: bool,
     zapper: bool,
     enable_debug_keys: bool,
+    script_engine: ScriptEngineBox,
     proxy: AppEventLoopProxy,
     size: PhysicalSize<u32>,
     pending_window: Option<Arc<Window>>,
@@ -45,6 +47,7 @@ impl InitializingState {
         platform: PlatformBox,
         enable_debug_keys: bool,
         proxy: AppEventLoopProxy,
+        script_engine: ScriptEngineBox,
     ) -> Self {
         Self {
             nes_rom,
@@ -53,6 +56,7 @@ impl InitializingState {
             zapper,
             platform,
             enable_debug_keys,
+            script_engine,
             proxy,
             size: C::width_to_size(width),
             pending_window: None,
@@ -121,6 +125,7 @@ impl InitializingState {
             self.platform,
             self.gilrs,
             Output::new(video, audio),
+            self.script_engine,
         );
 
         Box::new(new_state)

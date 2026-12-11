@@ -1,8 +1,8 @@
 use log::info;
 use rexie::{ObjectStore, Rexie, TransactionMode};
 use rustines_gui::{
-    AppEventLoopProxy, INNER_SIZE, PendingVideoOutput, Platform, ReadEventConstructor,
-    WriteEventConstructor, create_pixels,
+    AppEventLoopProxy, PendingVideoOutput, Platform, ReadEventConstructor, WriteEventConstructor,
+    constants::INNER_SIZE, create_pixels,
 };
 use std::{
     cell::RefCell,

@@ -12,7 +12,7 @@ use std::{
 };
 use winit::{dpi::PhysicalSize, window::Window};
 
-use crate::INNER_SIZE;
+use crate::constants::INNER_SIZE;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum TraceTargets {

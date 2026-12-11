@@ -44,7 +44,7 @@ impl P_Register {
     }
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, Clone)]
 pub struct Registers {
     pub pc: u16,
     pub sp: u8,
