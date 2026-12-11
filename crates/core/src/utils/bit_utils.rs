@@ -136,8 +136,8 @@ pub trait BitManip {
     type Index;
     type Count;
 
-    fn get_bit(&self, offset: Self::Index) -> bool;
-    fn set_bit(&self, offset: Self::Index, bit: bool) -> Self;
+    fn get_bit_at(&self, offset: Self::Index) -> bool;
+    fn set_bit_at(&self, offset: Self::Index, bit: bool) -> Self;
     fn extract_bits_shift(&self, shift: Self::Index, count: Self::Count) -> Self;
     fn extract_bits_mask_msb(&self, count: Self::Count) -> u8;
     fn extract_bits_mask_lsb(&self, count: Self::Count) -> u8;
@@ -151,14 +151,14 @@ impl BitManip for u8 {
     ///
     /// `offset` is counted from the right, so 0 is the rightmost bit.
     #[inline(always)]
-    fn get_bit(&self, offset: Self::Index) -> bool {
+    fn get_bit_at(&self, offset: Self::Index) -> bool {
         let offset = offset as u8;
         (*self & (1 << offset)) > 0
     }
 
     /// Sets the bit at offset `offset` of `value` to 1 if `bit` is true, else to 0.
     #[inline(always)]
-    fn set_bit(&self, offset: Self::Index, bit: bool) -> u8 {
+    fn set_bit_at(&self, offset: Self::Index, bit: bool) -> u8 {
         let offset = offset as u8;
         if bit {
             *self | (1 << offset)
@@ -220,17 +220,17 @@ mod tests {
     #[test]
     fn test_get_bit() {
         let v: u8 = 0b0000_1111;
-        assert!(v.get_bit(BI::_0));
-        assert!(v.get_bit(BI::_1));
-        assert!(!v.get_bit(BI::_5));
+        assert!(v.get_bit_at(BI::_0));
+        assert!(v.get_bit_at(BI::_1));
+        assert!(!v.get_bit_at(BI::_5));
     }
 
     #[test]
     fn test_set_bit() {
         let v: u8 = 0b0000_1111;
-        assert_eq!(v.set_bit(BI::_0, false), 0b0000_1110);
-        assert_eq!(v.set_bit(BI::_1, false), 0b0000_1101);
-        assert_eq!(v.set_bit(BI::_5, true), 0b0010_1111);
+        assert_eq!(v.set_bit_at(BI::_0, false), 0b0000_1110);
+        assert_eq!(v.set_bit_at(BI::_1, false), 0b0000_1101);
+        assert_eq!(v.set_bit_at(BI::_5, true), 0b0010_1111);
     }
 
     #[test]

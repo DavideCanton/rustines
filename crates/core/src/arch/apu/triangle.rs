@@ -42,7 +42,7 @@ impl Triangle {
     }
 
     pub fn update_1(&mut self, value: u8) {
-        self.counter_ctl = value.get_bit(BitIndex::_7);
+        self.counter_ctl = value.get_bit_at(BitIndex::_7);
         self.counter_load = value.extract_bits_mask_lsb(BitCount::_7);
     }
 

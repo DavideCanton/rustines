@@ -75,7 +75,7 @@ impl Mapper1 {
     }
 
     fn prg_ram_enabled(&self) -> bool {
-        !self.prg_reg.get_bit(BitIndex::_4)
+        !self.prg_reg.get_bit_at(BitIndex::_4)
     }
 
     /// Returns the CHR bank and its size for the given PPU address.
@@ -169,7 +169,7 @@ impl Mapper for Mapper1 {
             return;
         }
 
-        if value.get_bit(BitIndex::_7) {
+        if value.get_bit_at(BitIndex::_7) {
             self.shift_register = 0x00;
             self.count = 0;
             self.ctrl_register.set_prg_bank_mode(3);
