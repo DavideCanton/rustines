@@ -4,7 +4,6 @@ use std::{
     time::UNIX_EPOCH,
 };
 
-use log::warn;
 use rhai::{AST, Engine, Scope};
 use rustines_core::{Output, System};
 use rustines_gui::ScriptEngine;
@@ -76,10 +75,10 @@ impl RhaiScriptEngine {
             if let Err(e) = res.as_ref() {
                 log::warn!("Script invocation {name} failed: {e:?}");
             }
-            return res.map_err(|e| e.to_string());
+            res.map_err(|e| e.to_string())
+        } else {
+            Ok(())
         }
-
-        Ok(())
     }
 }
 
@@ -96,7 +95,6 @@ impl ScriptEngine for RhaiScriptEngine {
                 self.last_update_date = Some(date);
             }
         } else {
-            warn!("Cannot read metadata for {:?}", self.script_path);
             self.script_ast = None;
         }
         Ok(())
