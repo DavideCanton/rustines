@@ -9,6 +9,7 @@ Stuff implemented:
 - [x] audio
 - [x] input handling (~~not the zapper~~ zapper too!)
 - [x] wasm support
+- [x] scripting engine
 
 The code is poorly documented at the moment.
 
@@ -17,6 +18,8 @@ The emulator has just a simple CLI at the moment.
 Uses [pixels](https://docs.rs/pixels/latest/pixels/), [winit](https://docs.rs/winit/latest/winit/) and [cpal](https://docs.rs/cpal/latest/cpal/).
 
 The font used for drawing state messages is [Public Pixel](https://ggbot.itch.io/public-pixel-font).
+
+The emulator supports basic scripts in [Rhai](https://rhai.rs/).
 
 The architecture is described at [ARCHITECTURE.md](./ARCHITECTURE.md).
 
