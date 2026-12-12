@@ -6,7 +6,7 @@ use fontdue::{
 };
 use pixels::Pixels;
 use rustines_core::{
-    MessageLocation, VideoOutput, arch::utils::generate_ppm, video::MessageHandle,
+    MessageLocation, VideoOutput, arch::utils::generate_ppm, render::video::MessageHandle,
 };
 use web_time::{Duration, Instant};
 

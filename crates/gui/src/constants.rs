@@ -1,4 +1,4 @@
-use rustines_core::{MessageLocation, video::MessageHandle};
+use rustines_core::{MessageLocation, render::video::MessageHandle};
 use winit::dpi::PhysicalSize;
 
 /// The width of the inner viewport in pixels.

@@ -1,8 +1,8 @@
 pub mod arch;
 pub mod audio;
 pub mod loaders;
+pub mod render;
 pub mod utils;
-pub mod video;
 
 pub use arch::{
     apu::{
@@ -19,4 +19,4 @@ pub use arch::{
 };
 pub use audio::{AudioOutput, AudioOutputBox, NoAudio};
 pub use loaders::{loader::Loader, loaders_factory::decode_loader};
-pub use video::{MessageLocation, NoVideo, VideoOutput, VideoOutputBox};
+pub use render::video::{MessageLocation, NoVideo, VideoOutput, VideoOutputBox};

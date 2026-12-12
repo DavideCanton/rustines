@@ -2,7 +2,7 @@ use rhai::INT;
 use rustines_core::{
     MessageLocation, Output, System,
     arch::{cpu::Cpu, system::NesRam},
-    video::MessageHandle,
+    render::video::MessageHandle,
 };
 use rustines_gui::constants as C;
 

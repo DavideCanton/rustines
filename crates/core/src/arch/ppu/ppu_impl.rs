@@ -19,8 +19,8 @@ use crate::{
         },
         rom_structs::MirroringType,
     },
+    render::video::VideoOutput,
     utils::bit_utils::{BitCount as BC, BitIndex as BI, BitManip},
-    video::VideoOutput,
 };
 use log::trace;
 use serde::{Deserialize, Serialize};
