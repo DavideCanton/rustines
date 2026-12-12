@@ -323,18 +323,19 @@ impl RunningState {
     }
 
     fn display_message(&mut self, msg: &str) {
-        self.output.render_queue_mut().enqueue(
-            self.font_factory
-                .create_text(
-                    msg,
-                    C::MESSAGE_FONT_SIZE,
-                    C::STATUS_TEXT_LOCATION,
-                    INNER_SIZE.width as usize,
-                    INNER_SIZE.height as usize,
-                )
-                .unwrap(),
-            C::MESSAGE_SECONDS,
+        let text = self.font_factory.create_text(
+            msg,
+            C::MESSAGE_FONT_SIZE,
+            C::STATUS_TEXT_LOCATION,
+            INNER_SIZE.width as usize,
+            INNER_SIZE.height as usize,
         );
+
+        if let Some(text) = text {
+            self.output
+                .render_queue_mut()
+                .enqueue(text, C::MESSAGE_SECONDS);
+        }
     }
 
     fn handle_debug_keys(&mut self, event_loop: &ActiveEventLoop) {

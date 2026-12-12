@@ -40,9 +40,6 @@ pub const MESSAGE_SECONDS: u64 = 5;
 // Popup message default location
 pub const STATUS_TEXT_LOCATION: TextLocation = TextLocation::TopLeft;
 
-// Status message handle
-pub const STATUS_MESSAGE_HANDLE: u64 = 0;
-
 // Default popup font size
 pub const MESSAGE_FONT_SIZE: f32 = 8.0;
 

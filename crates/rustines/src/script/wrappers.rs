@@ -164,30 +164,22 @@ impl UIWrapper {
         }
     }
 
-    pub fn draw_text(&mut self, x: INT, y: INT, duration: INT, msg: &str) -> Option<u32> {
+    pub fn draw_text(&mut self, x: INT, y: INT, duration: INT, msg: &str) {
         if !msg.is_empty() {
-            let text = self
-                .get_font_factory()
-                .create_text(
-                    msg,
-                    C::MESSAGE_FONT_SIZE,
-                    TextLocation::Custom(x as usize, y as usize),
-                    C::INNER_SIZE.width as usize,
-                    C::INNER_SIZE.height as usize,
-                )
-                .unwrap();
-            Some(
+            let text = self.get_font_factory().create_text(
+                msg,
+                C::MESSAGE_FONT_SIZE,
+                TextLocation::Custom(x as usize, y as usize),
+                C::INNER_SIZE.width as usize,
+                C::INNER_SIZE.height as usize,
+            );
+
+            if let Some(text) = text {
                 self.get_output()
                     .render_queue_mut()
-                    .enqueue(text, duration as u64),
-            )
-        } else {
-            None
+                    .enqueue(text, duration as u64);
+            }
         }
-    }
-
-    pub fn hide_text(&mut self, handle: INT) {
-        self.get_output().render_queue_mut().remove(handle as u32);
     }
 
     fn get_output(&mut self) -> &mut Output {

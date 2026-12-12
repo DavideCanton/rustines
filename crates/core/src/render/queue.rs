@@ -30,7 +30,7 @@ impl RenderQueue {
         }
     }
 
-    pub fn enqueue<D: Drawable + 'static>(&mut self, drawable: D, duration: u64) -> QueueId {
+    pub fn enqueue<D: Drawable + 'static>(&mut self, drawable: D, duration: u64) {
         let item = QueueItem {
             drawable: Box::new(drawable),
             valid_until: Instant::now() + Duration::from_secs(duration),
@@ -38,16 +38,6 @@ impl RenderQueue {
         let id = self.next;
         self.items.insert(id, item);
         self.next += 1;
-        id
-    }
-
-    pub fn remove(&mut self, id: QueueId) -> bool {
-        if self.items.contains_key(&id) {
-            self.items.remove(&id);
-            true
-        } else {
-            false
-        }
     }
 
     pub fn draw(&mut self, video: &mut dyn VideoOutput) {

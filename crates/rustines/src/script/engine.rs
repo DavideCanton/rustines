@@ -46,8 +46,7 @@ impl RhaiScriptEngine {
 
         engine
             .register_type::<UIWrapper>()
-            .register_fn("draw_text", UIWrapper::draw_text)
-            .register_fn("hide_text", UIWrapper::hide_text);
+            .register_fn("draw_text", UIWrapper::draw_text);
 
         Self {
             engine,
