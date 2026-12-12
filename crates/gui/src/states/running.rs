@@ -2,7 +2,7 @@ use std::{collections::HashSet, fs::File, io, sync::Arc};
 
 use gilrs::{EventType, Gilrs};
 use log::{error, info, warn};
-use rustines_core::{self as core, arch::system::Output, debug_utils::debug_dump_nametables};
+use rustines_core::{self as core, debug_utils::debug_dump_nametables};
 use winit::{
     event::{ElementState, MouseButton, WindowEvent},
     event_loop::{ActiveEventLoop, ControlFlow},
@@ -12,14 +12,14 @@ use winit::{
 use winit_input_helper::WinitInputHelper;
 
 use crate::{
-    AppEventLoopProxy, CustomEvents, Platform,
+    AppEventLoopProxy, CustomEvents, FontFactory, Platform, ScriptEngine,
     app_structs::{AutoABState, SpeedupState},
-    constants as C,
+    constants::{self as C, INNER_SIZE},
     fps_counter::FpsCounter,
     input::InputMap,
     pattern_window::PatternTableWindow,
     save_game::{load_save_state, save_game, save_state},
-    script::ScriptEngineBox,
+    script::{EngineContext, ScriptEngineBox},
     states::{State, state::PlatformBox},
     types::KeyMap,
 };
@@ -57,10 +57,11 @@ pub struct RunningState {
 
     pub(crate) gilrs: Option<Gilrs>,
     pub(crate) platform: PlatformBox,
-    pub(crate) output: Output,
+    pub(crate) output: core::Output,
 
     pub(crate) continuous_dump_nt: bool,
     pub(crate) script_engine: ScriptEngineBox,
+    pub(crate) font_factory: FontFactory,
 }
 
 impl RunningState {
@@ -73,7 +74,7 @@ impl RunningState {
         proxy: AppEventLoopProxy,
         platform: PlatformBox,
         gilrs: Option<Gilrs>,
-        output: Output,
+        output: core::Output,
         script_engine: ScriptEngineBox,
     ) -> Self {
         Self {
@@ -103,6 +104,7 @@ impl RunningState {
             output,
             continuous_dump_nt: false,
             script_engine,
+            font_factory: FontFactory::new(),
         }
     }
     pub fn main_window(&self) -> &Window {
@@ -132,6 +134,18 @@ impl RunningState {
         );
     }
 
+    fn script_callback(
+        &mut self,
+        cb: impl FnOnce(&mut dyn ScriptEngine, EngineContext) -> Result<(), String>,
+    ) -> Result<(), String> {
+        let ctx = EngineContext {
+            font_factory: &mut self.font_factory,
+            output: &mut self.output,
+            system: &mut self.system,
+        };
+        cb(self.script_engine.as_mut(), ctx)
+    }
+
     fn update_logic(&mut self) {
         if !self.pause {
             let frame_to_run = if self.speedup.active {
@@ -140,9 +154,7 @@ impl RunningState {
                 1
             };
             for _ in 0..frame_to_run {
-                let _ = self
-                    .script_engine
-                    .invoke_on_frame_start(&mut self.system, &mut self.output);
+                let _ = self.script_callback(|engine, ctx| engine.invoke_on_frame_start(ctx));
 
                 self.update_counter.update();
                 while !self.system.ppu().frame_ready() {
@@ -150,9 +162,7 @@ impl RunningState {
                     self.auto_ab.process_tick(self.system.controller1_mut());
                 }
 
-                let _ = self
-                    .script_engine
-                    .invoke_on_frame_end(&mut self.system, &mut self.output);
+                let _ = self.script_callback(|engine, ctx| engine.invoke_on_frame_end(ctx));
 
                 // save if enough frames have passed
                 let current_frame = self.system.ppu().current_frame();
@@ -313,12 +323,17 @@ impl RunningState {
     }
 
     fn display_message(&mut self, msg: &str) {
-        self.output.video_mut().display_message(
-            msg,
-            Some(C::MESSAGE_SECONDS),
-            C::MESSAGE_FONT_SIZE,
-            C::MESSAGE_LOCATION,
-            C::STATUS_MESSAGE_HANDLE,
+        self.output.render_queue_mut().enqueue(
+            self.font_factory
+                .create_text(
+                    msg,
+                    C::MESSAGE_FONT_SIZE,
+                    C::STATUS_TEXT_LOCATION,
+                    INNER_SIZE.width as usize,
+                    INNER_SIZE.height as usize,
+                )
+                .unwrap(),
+            C::MESSAGE_SECONDS,
         );
     }
 
@@ -456,7 +471,7 @@ impl State for RunningState {
                 self.accumulator += dt;
 
                 // Draw the current frame
-                self.output.video_mut().draw();
+                self.output.render();
 
                 self.render_counter.update();
                 self.platform.set_title(

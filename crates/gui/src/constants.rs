@@ -1,5 +1,6 @@
-use rustines_core::{MessageLocation, render::video::MessageHandle};
 use winit::dpi::PhysicalSize;
+
+use crate::font::TextLocation;
 
 /// The width of the inner viewport in pixels.
 const INNER_W: u32 = 256;
@@ -37,10 +38,10 @@ pub const AUTO_AB_TICK_INTERVAL: u32 = 100;
 pub const MESSAGE_SECONDS: u64 = 5;
 
 // Popup message default location
-pub const MESSAGE_LOCATION: MessageLocation = MessageLocation::TopLeft;
+pub const STATUS_TEXT_LOCATION: TextLocation = TextLocation::TopLeft;
 
 // Status message handle
-pub const STATUS_MESSAGE_HANDLE: MessageHandle = 0;
+pub const STATUS_MESSAGE_HANDLE: u64 = 0;
 
 // Default popup font size
 pub const MESSAGE_FONT_SIZE: f32 = 8.0;

@@ -19,4 +19,8 @@ pub use arch::{
 };
 pub use audio::{AudioOutput, AudioOutputBox, NoAudio};
 pub use loaders::{loader::Loader, loaders_factory::decode_loader};
-pub use render::video::{MessageLocation, NoVideo, VideoOutput, VideoOutputBox};
+pub use render::{
+    drawable::Drawable,
+    queue::{QueueId, RenderQueue},
+    video::{NoVideo, VideoOutput, VideoOutputBox},
+};

@@ -5,8 +5,7 @@ use std::{
 };
 
 use rhai::{AST, Engine, Scope};
-use rustines_core::{Output, System};
-use rustines_gui::ScriptEngine;
+use rustines_gui::{EngineContext, ScriptEngine};
 
 use crate::script::wrappers::{CpuWrapper, RamWrapper, SystemWrapper, UIWrapper, VRamWrapper};
 
@@ -58,18 +57,13 @@ impl RhaiScriptEngine {
         }
     }
 
-    fn invoke(
-        &mut self,
-        name: &str,
-        system: &mut System,
-        output: &mut Output,
-    ) -> Result<(), String> {
+    fn invoke(&mut self, name: &str, ctx: EngineContext) -> Result<(), String> {
         if let Some(ast) = self.script_ast.as_ref()
             && ast.iter_functions().any(|f| f.name == name)
         {
             let mut scope = Scope::new();
-            scope.push_constant("nes", SystemWrapper::new(system));
-            scope.push_constant("ui", UIWrapper::new(output));
+            scope.push_constant("nes", SystemWrapper::new(ctx.system));
+            scope.push_constant("ui", UIWrapper::new(ctx.output, ctx.font_factory));
 
             let res = self.engine.call_fn::<()>(&mut scope, ast, name, ());
             if let Err(e) = res.as_ref() {
@@ -100,20 +94,12 @@ impl ScriptEngine for RhaiScriptEngine {
         Ok(())
     }
 
-    fn invoke_on_frame_start(
-        &mut self,
-        system: &mut System,
-        output: &mut Output,
-    ) -> Result<(), String> {
-        self.invoke("on_frame_start", system, output)
+    fn invoke_on_frame_start(&mut self, ctx: EngineContext) -> Result<(), String> {
+        self.invoke("on_frame_start", ctx)
     }
 
-    fn invoke_on_frame_end(
-        &mut self,
-        system: &mut System,
-        output: &mut Output,
-    ) -> Result<(), String> {
-        self.invoke("on_frame_end", system, output)
+    fn invoke_on_frame_end(&mut self, ctx: EngineContext) -> Result<(), String> {
+        self.invoke("on_frame_end", ctx)
     }
 }
 

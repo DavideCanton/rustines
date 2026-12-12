@@ -1,10 +1,9 @@
 use rhai::INT;
 use rustines_core::{
-    MessageLocation, Output, System,
+    Output, System,
     arch::{cpu::Cpu, system::NesRam},
-    render::video::MessageHandle,
 };
-use rustines_gui::constants as C;
+use rustines_gui::{FontFactory, TextLocation, constants as C};
 
 #[derive(Clone)]
 pub struct SystemWrapper {
@@ -154,30 +153,48 @@ impl VRamWrapper {
 #[derive(Clone)]
 pub struct UIWrapper {
     output: *mut Output,
+    font_factory: *mut FontFactory,
 }
 
 impl UIWrapper {
-    pub fn new(output: &mut Output) -> Self {
+    pub fn new(output: &mut Output, font_factory: &mut FontFactory) -> Self {
         Self {
             output: output as *mut Output,
+            font_factory: font_factory as *mut FontFactory,
         }
     }
 
-    pub fn draw_text(&mut self, handle: INT, x: INT, y: INT, duration: INT, msg: &str) {
-        self.get_output().video_mut().display_message(
-            msg,
-            Some(duration as u64),
-            C::MESSAGE_FONT_SIZE,
-            MessageLocation::Custom(x as usize, y as usize),
-            handle as MessageHandle,
-        );
+    pub fn draw_text(&mut self, x: INT, y: INT, duration: INT, msg: &str) -> Option<u32> {
+        if !msg.is_empty() {
+            let text = self
+                .get_font_factory()
+                .create_text(
+                    msg,
+                    C::MESSAGE_FONT_SIZE,
+                    TextLocation::Custom(x as usize, y as usize),
+                    C::INNER_SIZE.width as usize,
+                    C::INNER_SIZE.height as usize,
+                )
+                .unwrap();
+            Some(
+                self.get_output()
+                    .render_queue_mut()
+                    .enqueue(text, duration as u64),
+            )
+        } else {
+            None
+        }
     }
 
     pub fn hide_text(&mut self, handle: INT) {
-        self.get_output().video_mut().hide_message(handle as u64);
+        self.get_output().render_queue_mut().remove(handle as u32);
     }
 
     fn get_output(&mut self) -> &mut Output {
         unsafe { &mut *self.output }
+    }
+
+    fn get_font_factory(&mut self) -> &mut FontFactory {
+        unsafe { &mut *self.font_factory }
     }
 }

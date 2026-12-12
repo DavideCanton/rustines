@@ -2,6 +2,7 @@ use crate::{
     Apu, AudioOutput, AudioOutputBox, Controller2, Mapper, MapperBox, NesController, NoAudio,
     NoVideo, Ppu, VideoOutput, VideoOutputBox,
     arch::{bus::Bus, cpu::Cpu, zapper::Zapper},
+    render::queue::RenderQueue,
 };
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_big_array::BigArray;
@@ -11,17 +12,23 @@ pub type NesRam = [u8; 2048];
 pub struct Output {
     video: VideoOutputBox,
     audio: AudioOutputBox,
+    render_queue: RenderQueue,
 }
 
 impl Output {
     pub fn new(video: VideoOutputBox, audio: AudioOutputBox) -> Self {
-        Self { video, audio }
+        Self {
+            video,
+            audio,
+            render_queue: RenderQueue::new(),
+        }
     }
 
     pub fn empty() -> Self {
         Self {
             video: Box::new(NoVideo),
             audio: Box::new(NoAudio),
+            render_queue: RenderQueue::new(),
         }
     }
 
@@ -35,6 +42,14 @@ impl Output {
 
     pub(crate) fn audio_mut(&mut self) -> &mut dyn AudioOutput {
         self.audio.as_mut()
+    }
+
+    pub fn render_queue_mut(&mut self) -> &mut RenderQueue {
+        &mut self.render_queue
+    }
+
+    pub fn render(&mut self) {
+        self.render_queue.draw(self.video.as_mut());
     }
 }
 
