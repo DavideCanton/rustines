@@ -21,8 +21,19 @@ pub enum TextLocation {
 }
 
 impl TextLocation {
-    pub fn is_custom(&self) -> bool {
-        matches!(self, TextLocation::Custom(_, _))
+    pub fn get_x_start(&self, screen_width: usize, box_width: usize) -> usize {
+        match *self {
+            TextLocation::TopLeft | TextLocation::BottomLeft => 0,
+            TextLocation::Custom(x, _) => x,
+            _ => screen_width.saturating_sub(box_width),
+        }
+    }
+    pub fn get_y_start(&self, screen_height: usize, box_height: usize) -> usize {
+        match *self {
+            TextLocation::TopLeft | TextLocation::TopRight => 0,
+            TextLocation::Custom(_, y) => y,
+            _ => screen_height.saturating_sub(box_height),
+        }
     }
 }
 
@@ -31,14 +42,15 @@ pub struct FontFactory {
     layout: Layout,
 }
 
+const FONT_DATA: &[u8] = include_bytes!("../../fonts/PublicPixel.ttf");
+
 impl FontFactory {
     pub fn new() -> Self {
-        let font_data = include_bytes!("../fonts/PublicPixel.ttf");
-        let font =
-            Font::from_bytes(&font_data[..], FontSettings::default()).expect("Failed to load font");
-        let layout = Layout::new(CoordinateSystem::PositiveYDown);
-
-        Self { font, layout }
+        Self {
+            font: Font::from_bytes(FONT_DATA, FontSettings::default())
+                .expect("Failed to load font"),
+            layout: Layout::new(CoordinateSystem::PositiveYDown),
+        }
     }
 
     pub fn create_text(
@@ -68,8 +80,10 @@ impl FontFactory {
         let glyphs = glyphs.clone();
 
         let last = glyphs.last().unwrap();
-        let width = ((last.x.round() as usize + last.width) + FONT_PADDING * 2).min(screen_width);
-        let height = (glyphs
+
+        let box_width =
+            ((last.x.round() as usize + last.width) + FONT_PADDING * 2).min(screen_width);
+        let box_height = (glyphs
             .iter()
             .map(|g| g.y.round() as usize + g.height)
             .max()
@@ -77,43 +91,34 @@ impl FontFactory {
             + FONT_PADDING * 2)
             .min(screen_height);
 
-        let x_start = match location {
-            TextLocation::TopLeft | TextLocation::BottomLeft => 0,
-            TextLocation::Custom(x, _) => x,
-            _ => screen_width.saturating_sub(width),
-        };
-        let y_start = match location {
-            TextLocation::TopLeft | TextLocation::TopRight => 0,
-            TextLocation::Custom(_, y) => y,
-            _ => screen_height.saturating_sub(height),
+        let text_box = TextBox {
+            x: location.get_x_start(screen_width, box_width),
+            y: location.get_y_start(screen_height, box_height),
+            width: box_width,
+            height: box_height,
         };
 
         let text = Text {
             glyphs: glyphs
                 .into_iter()
-                .map(|g| RenderedGlyph {
+                .map(|g| TextGlyph {
                     glyph_pos: g,
                     bitmap: self.font.rasterize_config(g.key).1,
                 })
                 .collect(),
-            text_box: RenderedBox {
-                x: x_start,
-                y: y_start,
-                width,
-                height,
-            },
+            text_box,
         };
 
         Some(text)
     }
 }
 
-struct RenderedGlyph {
+struct TextGlyph {
     glyph_pos: GlyphPosition,
     bitmap: Vec<u8>,
 }
 
-struct RenderedBox {
+struct TextBox {
     x: usize,
     y: usize,
     width: usize,
@@ -121,8 +126,8 @@ struct RenderedBox {
 }
 
 pub struct Text {
-    glyphs: Vec<RenderedGlyph>,
-    text_box: RenderedBox,
+    glyphs: Vec<TextGlyph>,
+    text_box: TextBox,
 }
 
 impl Drawable for Text {
@@ -136,15 +141,15 @@ impl Drawable for Text {
         }
 
         for g in &self.glyphs {
-            let w = g.glyph_pos.width;
-            let h = g.glyph_pos.height;
-            let x = text_box.x + FONT_PADDING + g.glyph_pos.x.round() as usize;
-            let y = text_box.y + FONT_PADDING + g.glyph_pos.y.round() as usize;
+            let pos = &g.glyph_pos;
+            let w = pos.width;
+            let h = pos.height;
+            let x = text_box.x + FONT_PADDING + pos.x.round() as usize;
+            let y = text_box.y + FONT_PADDING + pos.y.round() as usize;
 
             for by in 0..h {
                 for bx in 0..w {
-                    let alpha = g.bitmap[by * w + bx];
-                    if alpha >= 128 {
+                    if g.bitmap[by * w + bx] >= 128 {
                         let px = x + bx;
                         let py = y + by;
                         video.render_pixel(px, py, TEXT_COLOR);

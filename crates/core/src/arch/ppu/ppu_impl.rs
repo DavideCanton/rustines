@@ -1059,7 +1059,7 @@ mod tests {
     use serde::{Deserialize, Serialize};
 
     use super::{PpuMask, PpuScrollRegister};
-    use crate::{Mapper, MirroringType, Ppu, render::NoVideo, utils::named::Named};
+    use crate::{Mapper, MirroringType, arch::ppu::Ppu, render::NoVideo, utils::named::Named};
 
     #[derive(Serialize, Deserialize)]
     struct FakeMapper;

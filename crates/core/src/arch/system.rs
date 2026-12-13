@@ -1,6 +1,6 @@
 use crate::{
-    Apu, AudioOutput, AudioOutputBox, Controller2, Mapper, MapperBox, NesController, NoAudio, Ppu,
-    arch::{bus::Bus, cpu::Cpu, zapper::Zapper},
+    AudioOutput, AudioOutputBox, Controller2, Mapper, MapperBox, NesController, NoAudio,
+    arch::{apu::Apu, bus::Bus, cpu::Cpu, ppu::Ppu, zapper::Zapper},
     render::{NoVideo, RenderQueue, VideoOutput, VideoOutputBox},
 };
 use serde::{Deserialize, Deserializer, Serialize, Serializer};

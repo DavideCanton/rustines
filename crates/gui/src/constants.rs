@@ -1,6 +1,6 @@
 use winit::dpi::PhysicalSize;
 
-use crate::font::TextLocation;
+use crate::video::font::TextLocation;
 
 /// The width of the inner viewport in pixels.
 const INNER_W: u32 = 256;

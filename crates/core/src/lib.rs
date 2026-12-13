@@ -5,15 +5,10 @@ pub mod render;
 pub mod utils;
 
 pub use arch::{
-    apu::{
-        Apu,
-        filter::{Filter, HighPassFilter, LowPassFilter, SequenceFilter},
-    },
     bus::Controller2,
     controller::{NesController, NesKey},
     debug_utils,
     mappers::mapper::{Mapper, MapperBox},
-    ppu::Ppu,
     rom_structs::{INesHeader, MirroringType, NesRom},
     system::{Output, System},
 };

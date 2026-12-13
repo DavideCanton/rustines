@@ -7,7 +7,9 @@ use ringbuf::{
     HeapProd, HeapRb,
     traits::{Consumer, Producer, Split},
 };
-use rustines_core::{AudioOutput, Filter, HighPassFilter, LowPassFilter, SequenceFilter};
+use rustines_core::AudioOutput;
+
+use crate::audio::filters::{Filter, HighPassFilter, LowPassFilter, SequenceFilter};
 
 pub struct CpalOutput {
     sample_rate: u64,

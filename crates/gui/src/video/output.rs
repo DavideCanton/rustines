@@ -26,9 +26,8 @@ impl PixelsVideoOutput {
 impl VideoOutput for PixelsVideoOutput {
     #[inline(always)]
     fn render_pixel(&mut self, x: usize, y: usize, rgba: u32) {
-        let buf = self.pixels.frame_mut();
         let i = (y * self.width + x) * 4;
-        buf[i..i + 4].copy_from_slice(&rgba.to_be_bytes());
+        self.pixels.frame_mut()[i..i + 4].copy_from_slice(&rgba.to_be_bytes());
     }
 
     fn draw(&mut self) {

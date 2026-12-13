@@ -24,5 +24,9 @@ winit = { workspace = true }
 winit_input_helper = { workspace = true }
 zstd = "0.14.4"
 
+[dev-dependencies]
+num-complex = "0.4"
+rustfft = "6.1"
+
 [lints]
 workspace = true
