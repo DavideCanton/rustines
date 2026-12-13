@@ -88,12 +88,17 @@ impl NesController {
 
     pub fn pressed(&mut self, key: NesKey) {
         trace!("Controller {}, pressed {key:?}", self.number);
-        self.buttons[key as usize] = true;
+        self.set_button(key, true);
     }
 
     pub fn released(&mut self, key: NesKey) {
         trace!("Controller {}, released {key:?}", self.number);
-        self.buttons[key as usize] = false;
+        self.set_button(key, false);
+    }
+
+    pub fn set_button(&mut self, key: NesKey, pressed: bool) {
+        trace!("Controller {}, set {key:?} to {pressed:?}", self.number);
+        self.buttons[key as usize] = pressed;
     }
 
     pub fn peek_state(&self) -> u8 {

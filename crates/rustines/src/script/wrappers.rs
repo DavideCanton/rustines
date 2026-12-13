@@ -1,7 +1,7 @@
 use rhai::INT;
 use rustines_core::{
-    Output, System,
-    arch::{cpu::Cpu, system::NesRam},
+    NesController, Output, System,
+    arch::{controller::NesKey, cpu::Cpu, system::NesRam},
     render::{Border, Drawable, Rect, RenderingLayer},
 };
 use rustines_gui::{FontFactory, TextLocation, constants as C};
@@ -13,6 +13,8 @@ pub struct SystemWrapper {
     pub cpu_wrapper: CpuWrapper,
     pub ram_wrapper: RamWrapper,
     pub vram_wrapper: VRamWrapper,
+    pub ctrl1_wrapper: ControllerWrapper,
+    pub ctrl2_wrapper: ControllerWrapper,
 }
 
 impl SystemWrapper {
@@ -22,6 +24,8 @@ impl SystemWrapper {
             cpu_wrapper: CpuWrapper::new(system.cpu_mut()),
             ram_wrapper: RamWrapper::new(system.ram_mut()),
             vram_wrapper: VRamWrapper::new(system),
+            ctrl1_wrapper: ControllerWrapper::new(Some(system.controller1_mut())),
+            ctrl2_wrapper: ControllerWrapper::new(system.controller2_mut()),
         }
     }
 
@@ -148,6 +152,35 @@ impl VRamWrapper {
 
     fn get_system(&mut self) -> &mut System {
         unsafe { &mut *self.system }
+    }
+}
+
+#[derive(Clone)]
+pub struct ControllerWrapper {
+    controller: Option<*mut NesController>,
+}
+
+impl ControllerWrapper {
+    pub fn new(controller: Option<&mut NesController>) -> Self {
+        Self {
+            controller: controller.map(|c| c as *mut NesController),
+        }
+    }
+
+    pub fn get_button(&mut self, key: NesKey) -> bool {
+        self.get_controller()
+            .map(|c| c.buttons()[key as usize])
+            .unwrap_or(false)
+    }
+
+    pub fn set_button(&mut self, key: NesKey, value: bool) {
+        if let Some(c) = self.get_controller() {
+            c.set_button(key, value);
+        }
+    }
+
+    fn get_controller(&mut self) -> Option<&mut NesController> {
+        self.controller.map(|c| unsafe { &mut *c })
     }
 }
 

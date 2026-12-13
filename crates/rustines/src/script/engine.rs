@@ -7,7 +7,11 @@ use std::{
 use rhai::{AST, Engine, Scope};
 use rustines_gui::{EngineContext, ScriptEngine};
 
-use crate::script::wrappers::{CpuWrapper, RamWrapper, SystemWrapper, UIWrapper, VRamWrapper};
+use rustines_core::arch::controller::NesKey;
+
+use crate::script::wrappers::{
+    ControllerWrapper, CpuWrapper, RamWrapper, SystemWrapper, UIWrapper, VRamWrapper,
+};
 
 pub struct RhaiScriptEngine {
     engine: Engine,
@@ -43,6 +47,52 @@ impl RhaiScriptEngine {
         engine
             .register_type::<VRamWrapper>()
             .register_indexer_get_set(VRamWrapper::get_vram, VRamWrapper::set_vram);
+
+        engine
+            .register_type::<ControllerWrapper>()
+            .register_get_set(
+                "a_pressed",
+                |w: &mut ControllerWrapper| w.get_button(NesKey::A),
+                |w: &mut ControllerWrapper, v| w.set_button(NesKey::A, v),
+            )
+            .register_get_set(
+                "b_pressed",
+                |w: &mut ControllerWrapper| w.get_button(NesKey::B),
+                |w: &mut ControllerWrapper, v| w.set_button(NesKey::B, v),
+            )
+            .register_get_set(
+                "select_pressed",
+                |w: &mut ControllerWrapper| w.get_button(NesKey::Select),
+                |w: &mut ControllerWrapper, v| w.set_button(NesKey::Select, v),
+            )
+            .register_get_set(
+                "start_pressed",
+                |w: &mut ControllerWrapper| w.get_button(NesKey::Start),
+                |w: &mut ControllerWrapper, v| w.set_button(NesKey::Start, v),
+            )
+            .register_get_set(
+                "up_pressed",
+                |w: &mut ControllerWrapper| w.get_button(NesKey::Up),
+                |w: &mut ControllerWrapper, v| w.set_button(NesKey::Up, v),
+            )
+            .register_get_set(
+                "down_pressed",
+                |w: &mut ControllerWrapper| w.get_button(NesKey::Down),
+                |w: &mut ControllerWrapper, v| w.set_button(NesKey::Down, v),
+            )
+            .register_get_set(
+                "left_pressed",
+                |w: &mut ControllerWrapper| w.get_button(NesKey::Left),
+                |w: &mut ControllerWrapper, v| w.set_button(NesKey::Left, v),
+            )
+            .register_get_set(
+                "right_pressed",
+                |w: &mut ControllerWrapper| w.get_button(NesKey::Right),
+                |w: &mut ControllerWrapper, v| w.set_button(NesKey::Right, v),
+            );
+
+        engine.register_get("ctrl1", |w: &mut SystemWrapper| w.ctrl1_wrapper.clone());
+        engine.register_get("ctrl2", |w: &mut SystemWrapper| w.ctrl2_wrapper.clone());
 
         engine
             .register_type::<UIWrapper>()
