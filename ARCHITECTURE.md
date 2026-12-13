@@ -16,7 +16,14 @@ This document describes the relationships between the core components of the Rus
 | `Mapper`            | `rustines_core` | Trait  | Memory mapper interface for different NES cartridges          |
 | `VideoOutput`       | `rustines_core` | Trait  | Rendering interface for pixel output                          |
 | `AudioOutput`       | `rustines_core` | Trait  | Audio output interface for sound playback                     |
-| `Output`            | `rustines_core` | Struct | Wraps `VideoOutput` and `AudioOutput` for the running state   |
+| `Output`            | `rustines_core` | Struct | Wraps `VideoOutput`, `AudioOutput`, and `RenderQueue`         |
+| `RenderQueue`       | `rustines_core` | Struct | Layered render queue for deferred drawable items              |
+| `RenderingLayer`    | `rustines_core` | Enum   | Render layer: `StatusText` or `Script`                        |
+| `Drawable`          | `rustines_core` | Trait  | Interface for items that can be rendered by the queue         |
+| `ScriptEngine`      | `rustines_gui`  | Trait  | Scripting interface: `reload_script`, `invoke_on_frame_start/end` |
+| `NoScriptEngine`    | `rustines_gui`  | Struct | No-op script engine implementation. Used in wasm build.                            |
+| `RhaiScriptEngine`  | `rustines`      | Struct | Rhai-based script engine, compiles `.rhai` scripts. Used in desktop build.            |
+| `EngineContext`     | `rustines_gui`  | Struct | Context passed to scripts: `System`, `Output`, `FontFactory`  |
 | `NesController`     | `rustines_core` | Struct | Standard NES controller input                                 |
 | `Controller2`       | `rustines_core` | Enum   | Second controller: `NesController` or `Zapper`                |
 | `Zapper`            | `rustines_core` | Struct | Light gun input device                                        |
@@ -64,6 +71,18 @@ graph LR
 
     subgraph OutputLayer["Output Layer"]
         Output["Output"]
+        RenderQueue["RenderQueue"]
+    end
+
+    subgraph RenderTraits["Render Traits"]
+        DrawableT["Drawable (trait)"]
+    end
+
+    subgraph Scripting["Scripting Layer (rustines / rustines_gui)"]
+        ScriptEngineT["ScriptEngine (trait)"]
+        NoScriptEngine["NoScriptEngine"]
+        RhaiScriptEngine["RhaiScriptEngine"]
+        EngineCtx["EngineContext"]
     end
 
     App -->|"contains"| RunningState
@@ -82,6 +101,23 @@ graph LR
 
     Output -->|"owns"| VideoOutput
     Output -->|"owns"| AudioOutput
+    Output -->|"owns"| RenderQueue
+
+    RenderQueue -->|"manages"| DrawableT
+    DrawableT -->|"implemented by"| DrawableItems["Script, StatusText drawables"]
+
+    RunningState -->|"contains"| ScriptEngineT
+    RunningState -->|"passes"| EngineCtx
+
+    ScriptEngineT -->|"implemented by"| RhaiScriptEngine
+    ScriptEngineT -->|"implemented by"| NoScriptEngine
+
+    EngineCtx -->|"contains"| System
+    EngineCtx -->|"contains"| Output
+    EngineCtx -->|"contains"| FontFactory
+
+    RunningState -->|"calls"| ScriptEngineT
+    ScriptEngineT -->|"enqueues to"| RenderQueue
 
     System -->|"splits into"| Bus
     Bus -->|"routes to"| Ppu
@@ -104,6 +140,12 @@ graph LR
     style MapperT fill:#e8f5e9
     style VideoOutput fill:#e8f5e9
     style AudioOutput fill:#e8f5e9
+    style RenderQueue fill:#f3e5f7
+    style DrawableT fill:#f3e5f7
+    style ScriptEngineT fill:#e0f2f1
+    style RhaiScriptEngine fill:#e0f2f1
+    style NoScriptEngine fill:#e0f2f1
+    style EngineCtx fill:#e0f2f1
 ```
 
 ## Component Descriptions
@@ -189,6 +231,24 @@ The Audio Processing Unit that generates sound:
 - Can trigger IRQs through the DMC channel or frame counter
 - Supports DMC DMA state machine for sample fetching
 
+### RenderQueue
+
+A layered queue for deferred rendering of drawable items. Items are enqueued with a layer (`StatusText` or `Script`), a `Drawable` implementation, and a frame duration. Each frame, `Output::render()` calls `RenderQueue::draw()`, which renders all active items and decrements their frame counters. Expired items are removed automatically. This enables transient overlays like status messages and script output without blocking the emulation loop.
+
+### ScriptEngine
+
+The scripting layer that allows scripts to observe and modify the emulator state at runtime. The `ScriptEngine` trait defines three methods: `reload_script()` (watches the `.rhai` file for changes), `invoke_on_frame_start()`, and `invoke_on_frame_end()`. `RunningState` calls these hooks each frame.
+
+`RhaiScriptEngine` is the concrete implementation using the Rhai scripting engine. It compiles `.rhai` scripts into ASTs and registers wrappers for safe access to emulator internals:
+
+- **SystemWrapper**: Exposes the system pointer, CPU/RAM/VRAM sub-wrappers, and `current_frame`
+- **CpuWrapper**: Read/write access to CPU registers (A, X, Y, P, PC, SP)
+- **RamWrapper**: Index-based access to NES RAM (`ram[addr]`)
+- **VRamWrapper**: Index-based access to VRAM (`vram[addr]`)
+- **UIWrapper**: Drawing primitives (`draw_text`, `draw_rect`, `draw_fill_rect`) that enqueue `Drawable` items into the `RenderQueue`
+
+`EngineContext` is passed to each invocation and provides mutable references to `System`, `Output`, and `FontFactory`. `NoScriptEngine` is a no-op implementation used when no script is loaded.
+
 ## Data Flow
 
 ### Graphics Pipeline
@@ -213,17 +273,58 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-    System["System"] -->|"splits into"| Cpu2["Cpu"]
-    System["System"] -->|"splits into"| Bus2["Bus"]
-    Cpu2["Cpu"] -->|"tick()\nread/write/peek"| Bus2["Bus"]
-    Bus2 -->|"route to"| Ppu3["Ppu"]
-    Bus2 -->|"route to"| Apu3["Apu"]
-    Bus2 -->|"route to"| Mapper2["Mapper"]
-    Bus2 -->|"route to"| Ram2["NES RAM"]
-    Bus2 -->|"route to"| Controllers2["Controllers"]
+    System["System"] -->|"splits into"| Cpu["Cpu"]
+    System["System"] -->|"splits into"| Bus["Bus"]
+    Cpu["Cpu"] -->|"tick()\nread/write/peek"| Bus["Bus"]
+    Bus -->|"route to"| Ppu["Ppu"]
+    Bus -->|"route to"| Apu["Apu"]
+    Bus -->|"route to"| Mapper["Mapper"]
+    Bus -->|"route to"| Ram["NES RAM"]
+    Bus -->|"route to"| Controllers["Controllers"]
 ```
 
 The `System` struct at every tick splits itself into two mutable parts: a `&mut Cpu` and a view of the other fields, named `Bus`, containing all `&mut` references to fields of `System`. Then `cpu.tick(bus)` is invoked, so that the bus view can be used by the cpu as interface for read/write operations, that in turn are dispatched by the bus to the appropriate components.
+
+### Render Queue
+
+```mermaid
+flowchart LR
+    RunningState["RunningState"] -->|"calls"| Output["Output::render()"]
+    Output -->|"delegates to"| RenderQueue["RenderQueue::draw()"]
+    RenderQueue -->|"renders"| DrawableItems["Drawable items"]
+    DrawableItems -->|"writes pixels to"| VideoOutput["VideoOutput"]
+    VideoOutput -->|"present to"| Window["winit Window"]
+```
+
+Items are enqueued with a layer (`StatusText` or `Script`), a `Drawable` implementation, and a frame duration. Each frame, active items are rendered and their counters decremented; expired items are removed.
+
+### Script Engine
+
+```mermaid
+flowchart TD
+    RunningState["RunningState"] -->|"calls"| ScriptHooks["invoke_on_frame_start/end"]
+    ScriptHooks -->|"invokes"| Rhai["RhaiScriptEngine"]
+    Rhai -->|"passes"| EngineCtx["EngineContext"]
+    EngineCtx -->|"contains"| System["System"]
+    EngineCtx -->|"contains"| Output["Output"]
+    EngineCtx -->|"contains"| FontFactory["FontFactory"]
+
+    Rhai -->|"wraps"| SysW["SystemWrapper"]
+    SysW -->|"exposes"| CpuW["CpuWrapper"]
+    SysW -->|"exposes"| RamW["RamWrapper"]
+    SysW -->|"exposes"| VramW["VRamWrapper"]
+
+    Rhai -->|"wraps"| UiW["UIWrapper"]
+    UiW -->|"calls"| DrawText["draw_text()"]
+    UiW -->|"calls"| DrawRect["draw_rect()"]
+    UiW -->|"calls"| DrawFillRect["draw_fill_rect()"]
+
+    DrawText -->|"enqueues"| RenderQueue["RenderQueue"]
+    DrawRect -->|"enqueues"| RenderQueue
+    DrawFillRect -->|"enqueues"| RenderQueue
+```
+
+Scripts are compiled into Rhai ASTs and invoked at frame start/end. Wrappers provide safe, indexed access to CPU registers, RAM, and VRAM. UI wrappers enqueue `Drawable` items into the `RenderQueue` for overlay rendering.
 
 ## Key Interactions
 
@@ -248,3 +349,7 @@ The `System` struct at every tick splits itself into two mutable parts: a `&mut 
 10. **RunningState → Save/Load**: Save states use RMP serialization of the entire `System`. Save games use ZSTD-compressed PRG RAM data. Both are communicated via `AppEventLoopProxy` custom events.
 
 11. **Controller2**: The second controller slot can hold either a standard `NesController` or a `Zapper` light gun. The Zapper tracks cursor position and trigger state, and the Ppu uses Zapper position for light detection.
+
+12. **RenderQueue**: The `Output` struct owns a `RenderQueue` and calls `Output::render()` each frame. Items are enqueued with a layer and duration, rendered via `Drawable::render()`, and removed when their frame counter expires. This provides non-blocking transient overlays (status text, script output) on top of the Ppu-rendered frame.
+
+13. **ScriptEngine**: `RunningState` holds a `ScriptEngineBox` and calls `invoke_on_frame_start()` and `invoke_on_frame_end()` each frame. `RhaiScriptEngine` passes an `EngineContext` containing `System`, `Output`, and `FontFactory`. Wrappers (`SystemWrapper`, `CpuWrapper`, `RamWrapper`, `VRamWrapper`, `UIWrapper`) provide safe access to emulator state. UI wrappers enqueue `Drawable` items into the `RenderQueue` for overlay rendering. Scripts are reloaded from disk when their modification time changes.
