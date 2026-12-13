@@ -1,5 +1,5 @@
 use pixels::Pixels;
-use rustines_core::VideoOutput;
+use rustines_core::render::VideoOutput;
 use rustines_gui::PixelsVideoOutput;
 use std::{fs::File, io};
 
