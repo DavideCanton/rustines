@@ -21,6 +21,6 @@ pub use audio::{AudioOutput, AudioOutputBox, NoAudio};
 pub use loaders::{loader::Loader, loaders_factory::decode_loader};
 pub use render::{
     drawable::Drawable,
-    queue::{QueueId, RenderQueue},
+    queue::{RenderQueue, RenderingLayer},
     video::{NoVideo, VideoOutput, VideoOutputBox},
 };

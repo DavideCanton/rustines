@@ -323,6 +323,10 @@ impl RunningState {
     }
 
     fn display_message(&mut self, msg: &str) {
+        self.output
+            .render_queue_mut()
+            .clear_layer(core::RenderingLayer::StatusText);
+
         let text = self.font_factory.create_text(
             msg,
             C::MESSAGE_FONT_SIZE,
@@ -332,9 +336,11 @@ impl RunningState {
         );
 
         if let Some(text) = text {
-            self.output
-                .render_queue_mut()
-                .enqueue(text, C::MESSAGE_SECONDS * C::TARGET_FPS);
+            self.output.render_queue_mut().enqueue(
+                core::RenderingLayer::StatusText,
+                text,
+                C::MESSAGE_SECONDS * C::TARGET_FPS,
+            );
         }
     }
 

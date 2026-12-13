@@ -1,6 +1,6 @@
 use rhai::INT;
 use rustines_core::{
-    Output, System,
+    Output, RenderingLayer, System,
     arch::{cpu::Cpu, system::NesRam},
 };
 use rustines_gui::{FontFactory, TextLocation, constants as C};
@@ -175,7 +175,9 @@ impl UIWrapper {
             );
 
             if let Some(text) = text {
-                self.get_output().render_queue_mut().enqueue(text, 1);
+                self.get_output()
+                    .render_queue_mut()
+                    .enqueue(RenderingLayer::Script, text, 1);
             }
         }
     }
