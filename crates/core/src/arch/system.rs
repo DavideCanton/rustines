@@ -1,8 +1,7 @@
 use crate::{
-    Apu, AudioOutput, AudioOutputBox, Controller2, Mapper, MapperBox, NesController, NoAudio,
-    NoVideo, Ppu, VideoOutput, VideoOutputBox,
+    Apu, AudioOutput, AudioOutputBox, Controller2, Mapper, MapperBox, NesController, NoAudio, Ppu,
     arch::{bus::Bus, cpu::Cpu, zapper::Zapper},
-    render::queue::RenderQueue,
+    render::{NoVideo, RenderQueue, VideoOutput, VideoOutputBox},
 };
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_big_array::BigArray;

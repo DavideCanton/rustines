@@ -2,7 +2,7 @@ use std::{cell::RefCell, path::PathBuf, rc::Rc, sync::Arc};
 
 use gilrs::Gilrs;
 use log::{error, info, warn};
-use rustines_core::{self as core, VideoOutputBox, arch::system::Output};
+use rustines_core::{self as core, arch::system::Output, render::VideoOutputBox};
 use winit::{
     dpi::PhysicalSize,
     event::WindowEvent,

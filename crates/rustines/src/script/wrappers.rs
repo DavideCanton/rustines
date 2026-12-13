@@ -1,7 +1,8 @@
 use rhai::INT;
 use rustines_core::{
-    Output, RenderingLayer, System,
+    Output, System,
     arch::{cpu::Cpu, system::NesRam},
+    render::{Border, Drawable, Rect, RenderingLayer},
 };
 use rustines_gui::{FontFactory, TextLocation, constants as C};
 
@@ -141,8 +142,8 @@ impl VRamWrapper {
     }
 
     pub fn set_vram(&mut self, address: INT, value: INT) {
-        let sys = self.get_system();
-        sys.ppu_vram_write(address as u16, value as u8);
+        self.get_system()
+            .ppu_vram_write(address as u16, value as u8);
     }
 
     fn get_system(&mut self) -> &mut System {
@@ -175,11 +176,39 @@ impl UIWrapper {
             );
 
             if let Some(text) = text {
-                self.get_output()
-                    .render_queue_mut()
-                    .enqueue(RenderingLayer::Script, text, 1);
+                self.enqueue_drawable(text);
             }
         }
+    }
+
+    pub fn draw_rect(&mut self, x: INT, y: INT, w: INT, h: INT, b: INT, color: INT) {
+        let rect = Rect::new(
+            x as usize,
+            y as usize,
+            w as usize,
+            h as usize,
+            None,
+            Some(Border::new(b as usize, color as u32)),
+        );
+        self.enqueue_drawable(rect);
+    }
+
+    pub fn draw_fill_rect(&mut self, x: INT, y: INT, w: INT, h: INT, f_color: INT) {
+        let rect = Rect::new(
+            x as usize,
+            y as usize,
+            w as usize,
+            h as usize,
+            Some(f_color as u32),
+            None,
+        );
+        self.enqueue_drawable(rect);
+    }
+
+    fn enqueue_drawable<D: Drawable + 'static>(&mut self, drawable: D) {
+        self.get_output()
+            .render_queue_mut()
+            .enqueue(RenderingLayer::Script, drawable, 1);
     }
 
     fn get_output(&mut self) -> &mut Output {

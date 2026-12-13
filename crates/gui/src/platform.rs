@@ -1,6 +1,6 @@
 use std::{cell::RefCell, path::PathBuf, rc::Rc, sync::Arc};
 
-use rustines_core::VideoOutput;
+use rustines_core::render::VideoOutput;
 use winit::{dpi::PhysicalSize, window::Window};
 
 use crate::{AppEventLoopProxy, CustomEvents, input::InputMap};

@@ -2,7 +2,7 @@ use std::{collections::HashSet, fs::File, io, sync::Arc};
 
 use gilrs::{EventType, Gilrs};
 use log::{error, info, warn};
-use rustines_core::{self as core, debug_utils::debug_dump_nametables};
+use rustines_core::{self as core, debug_utils::debug_dump_nametables, render::RenderingLayer};
 use winit::{
     event::{ElementState, MouseButton, WindowEvent},
     event_loop::{ActiveEventLoop, ControlFlow},
@@ -325,7 +325,7 @@ impl RunningState {
     fn display_message(&mut self, msg: &str) {
         self.output
             .render_queue_mut()
-            .clear_layer(core::RenderingLayer::StatusText);
+            .clear_layer(RenderingLayer::StatusText);
 
         let text = self.font_factory.create_text(
             msg,
@@ -337,7 +337,7 @@ impl RunningState {
 
         if let Some(text) = text {
             self.output.render_queue_mut().enqueue(
-                core::RenderingLayer::StatusText,
+                RenderingLayer::StatusText,
                 text,
                 C::MESSAGE_SECONDS * C::TARGET_FPS,
             );

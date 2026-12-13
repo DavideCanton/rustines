@@ -1,7 +1,7 @@
 use std::{cell::RefCell, fs, path::PathBuf, rc::Rc, sync::Arc};
 
 use log::info;
-use rustines_core::VideoOutput;
+use rustines_core::render::VideoOutput;
 use rustines_gui::{
     AppEventLoopProxy, PixelsVideoOutput, Platform, ReadEventConstructor, WriteEventConstructor,
     constants::INNER_SIZE, create_pixels,

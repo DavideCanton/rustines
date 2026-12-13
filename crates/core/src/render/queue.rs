@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use crate::{Drawable, VideoOutput};
+use crate::render::{Drawable, VideoOutput};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum RenderingLayer {

@@ -2,7 +2,7 @@ use fontdue::{
     Font, FontSettings,
     layout::{CoordinateSystem, GlyphPosition, Layout, TextStyle},
 };
-use rustines_core::{Drawable, VideoOutput};
+use rustines_core::render::{Drawable, VideoOutput};
 
 const FONT_PADDING: usize = 1;
 const WHITE: u32 = 0xFFFFFFFF;

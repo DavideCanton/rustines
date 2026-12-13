@@ -4,7 +4,7 @@ use std::{
 };
 
 use pixels::Pixels;
-use rustines_core::{VideoOutput, arch::utils::generate_ppm};
+use rustines_core::{arch::utils::generate_ppm, render::VideoOutput};
 
 pub struct PixelsVideoOutput {
     pixels: Pixels<'static>,
