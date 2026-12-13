@@ -334,7 +334,7 @@ impl RunningState {
         if let Some(text) = text {
             self.output
                 .render_queue_mut()
-                .enqueue(text, C::MESSAGE_SECONDS);
+                .enqueue(text, C::MESSAGE_SECONDS * C::TARGET_FPS);
         }
     }
 

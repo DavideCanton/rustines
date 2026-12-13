@@ -2,19 +2,11 @@ use std::collections::HashMap;
 
 use crate::{Drawable, VideoOutput};
 
-use web_time::{Duration, Instant};
-
 pub type QueueId = u32;
 
 struct QueueItem {
     drawable: Box<dyn Drawable>,
-    valid_until: Instant,
-}
-
-impl QueueItem {
-    fn is_valid(&self, now: Instant) -> bool {
-        now <= self.valid_until
-    }
+    frame_counter: u64,
 }
 
 pub struct RenderQueue {
@@ -33,7 +25,7 @@ impl RenderQueue {
     pub fn enqueue<D: Drawable + 'static>(&mut self, drawable: D, duration: u64) {
         let item = QueueItem {
             drawable: Box::new(drawable),
-            valid_until: Instant::now() + Duration::from_secs(duration),
+            frame_counter: duration,
         };
         let id = self.next;
         self.items.insert(id, item);
@@ -42,11 +34,11 @@ impl RenderQueue {
 
     pub fn draw(&mut self, video: &mut dyn VideoOutput) {
         let mut to_remove = Vec::new();
-        let now = Instant::now();
 
-        for (id, item) in self.items.iter() {
-            if item.is_valid(now) {
+        for (id, item) in self.items.iter_mut() {
+            if item.frame_counter > 0 {
                 item.drawable.render(video);
+                item.frame_counter -= 1;
             } else {
                 to_remove.push(*id);
             }

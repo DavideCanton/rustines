@@ -164,7 +164,7 @@ impl UIWrapper {
         }
     }
 
-    pub fn draw_text(&mut self, x: INT, y: INT, duration: INT, msg: &str) {
+    pub fn draw_text(&mut self, x: INT, y: INT, msg: &str) {
         if !msg.is_empty() {
             let text = self.get_font_factory().create_text(
                 msg,
@@ -175,9 +175,7 @@ impl UIWrapper {
             );
 
             if let Some(text) = text {
-                self.get_output()
-                    .render_queue_mut()
-                    .enqueue(text, duration as u64);
+                self.get_output().render_queue_mut().enqueue(text, 1);
             }
         }
     }
