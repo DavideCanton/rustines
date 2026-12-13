@@ -7,8 +7,6 @@ use std::{
 use rhai::{AST, Engine, Scope};
 use rustines_gui::{EngineContext, ScriptEngine};
 
-use rustines_core::arch::controller::NesKey;
-
 use crate::script::wrappers::{
     ControllerWrapper, CpuWrapper, RamWrapper, SystemWrapper, UIWrapper, VRamWrapper,
 };
@@ -24,81 +22,12 @@ impl RhaiScriptEngine {
     pub fn new(script_path: &Path) -> Self {
         let mut engine = Engine::new();
 
-        engine
-            .register_type::<SystemWrapper>()
-            .register_get("current_frame", SystemWrapper::current_frame)
-            .register_get("cpu", |w: &mut SystemWrapper| w.cpu_wrapper.clone())
-            .register_get("ram", |w: &mut SystemWrapper| w.ram_wrapper.clone())
-            .register_get("vram", |w: &mut SystemWrapper| w.vram_wrapper.clone());
-
-        engine
-            .register_type::<CpuWrapper>()
-            .register_get_set("a", CpuWrapper::get_a, CpuWrapper::set_a)
-            .register_get_set("x", CpuWrapper::get_x, CpuWrapper::set_x)
-            .register_get_set("y", CpuWrapper::get_y, CpuWrapper::set_y)
-            .register_get_set("p", CpuWrapper::get_p, CpuWrapper::set_p)
-            .register_get_set("pc", CpuWrapper::get_pc, CpuWrapper::set_pc)
-            .register_get_set("sp", CpuWrapper::get_sp, CpuWrapper::set_sp);
-
-        engine
-            .register_type::<RamWrapper>()
-            .register_indexer_get_set(RamWrapper::get_ram, RamWrapper::set_ram);
-
-        engine
-            .register_type::<VRamWrapper>()
-            .register_indexer_get_set(VRamWrapper::get_vram, VRamWrapper::set_vram);
-
-        engine
-            .register_type::<ControllerWrapper>()
-            .register_get_set(
-                "a_pressed",
-                |w: &mut ControllerWrapper| w.get_button(NesKey::A),
-                |w: &mut ControllerWrapper, v| w.set_button(NesKey::A, v),
-            )
-            .register_get_set(
-                "b_pressed",
-                |w: &mut ControllerWrapper| w.get_button(NesKey::B),
-                |w: &mut ControllerWrapper, v| w.set_button(NesKey::B, v),
-            )
-            .register_get_set(
-                "select_pressed",
-                |w: &mut ControllerWrapper| w.get_button(NesKey::Select),
-                |w: &mut ControllerWrapper, v| w.set_button(NesKey::Select, v),
-            )
-            .register_get_set(
-                "start_pressed",
-                |w: &mut ControllerWrapper| w.get_button(NesKey::Start),
-                |w: &mut ControllerWrapper, v| w.set_button(NesKey::Start, v),
-            )
-            .register_get_set(
-                "up_pressed",
-                |w: &mut ControllerWrapper| w.get_button(NesKey::Up),
-                |w: &mut ControllerWrapper, v| w.set_button(NesKey::Up, v),
-            )
-            .register_get_set(
-                "down_pressed",
-                |w: &mut ControllerWrapper| w.get_button(NesKey::Down),
-                |w: &mut ControllerWrapper, v| w.set_button(NesKey::Down, v),
-            )
-            .register_get_set(
-                "left_pressed",
-                |w: &mut ControllerWrapper| w.get_button(NesKey::Left),
-                |w: &mut ControllerWrapper, v| w.set_button(NesKey::Left, v),
-            )
-            .register_get_set(
-                "right_pressed",
-                |w: &mut ControllerWrapper| w.get_button(NesKey::Right),
-                |w: &mut ControllerWrapper, v| w.set_button(NesKey::Right, v),
-            );
-
-        engine.register_get("ctrl1", |w: &mut SystemWrapper| w.ctrl1_wrapper.clone());
-        engine.register_get("ctrl2", |w: &mut SystemWrapper| w.ctrl2_wrapper.clone());
-
-        engine
-            .register_type::<UIWrapper>()
-            .register_fn("draw_text", UIWrapper::draw_text)
-            .register_fn("draw_rect", UIWrapper::draw_rect)
-            .register_fn("draw_fill_rect", UIWrapper::draw_fill_rect);
+        SystemWrapper::register(&mut engine);
+        CpuWrapper::register(&mut engine);
+        RamWrapper::register(&mut engine);
+        VRamWrapper::register(&mut engine);
+        ControllerWrapper::register(&mut engine);
+        UIWrapper::register(&mut engine);
 
         Self {
             engine,

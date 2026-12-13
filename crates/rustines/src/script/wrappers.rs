@@ -1,4 +1,4 @@
-use rhai::INT;
+use rhai::{Engine, INT};
 use rustines_core::{
     NesController, Output, System,
     arch::{controller::NesKey, cpu::Cpu, system::NesRam},
@@ -29,6 +29,17 @@ impl SystemWrapper {
         }
     }
 
+    pub fn register(engine: &mut Engine) {
+        engine
+            .register_type::<Self>()
+            .register_get("current_frame", Self::current_frame)
+            .register_get("cpu", |w: &mut Self| w.cpu_wrapper.clone())
+            .register_get("ram", |w: &mut Self| w.ram_wrapper.clone())
+            .register_get("vram", |w: &mut Self| w.vram_wrapper.clone())
+            .register_get("ctrl1", |w: &mut Self| w.ctrl1_wrapper.clone())
+            .register_get("ctrl2", |w: &mut Self| w.ctrl2_wrapper.clone());
+    }
+
     pub fn current_frame(&mut self) -> INT {
         self.get_system().ppu().current_frame() as INT
     }
@@ -48,6 +59,17 @@ impl CpuWrapper {
         Self {
             cpu: cpu as *mut Cpu,
         }
+    }
+
+    pub fn register(engine: &mut Engine) {
+        engine
+            .register_type::<Self>()
+            .register_get_set("a", Self::get_a, Self::set_a)
+            .register_get_set("x", Self::get_x, Self::set_x)
+            .register_get_set("y", Self::get_y, Self::set_y)
+            .register_get_set("p", Self::get_p, Self::set_p)
+            .register_get_set("pc", Self::get_pc, Self::set_pc)
+            .register_get_set("sp", Self::get_sp, Self::set_sp);
     }
 
     pub fn get_a(&mut self) -> INT {
@@ -115,6 +137,12 @@ impl RamWrapper {
         }
     }
 
+    pub fn register(engine: &mut Engine) {
+        engine
+            .register_type::<Self>()
+            .register_indexer_get_set(Self::get_ram, Self::set_ram);
+    }
+
     pub fn get_ram(&mut self, address: INT) -> INT {
         self.ram()[address as usize] as INT
     }
@@ -140,6 +168,12 @@ impl VRamWrapper {
         }
     }
 
+    pub fn register(engine: &mut Engine) {
+        engine
+            .register_type::<Self>()
+            .register_indexer_get_set(Self::get_vram, Self::set_vram);
+    }
+
     pub fn get_vram(&mut self, address: INT) -> INT {
         let sys = self.get_system();
         sys.ppu().vram_read(address as u16, sys.mapper()) as INT
@@ -161,9 +195,32 @@ pub struct ControllerWrapper {
 }
 
 impl ControllerWrapper {
+    const KEYS: [(&'static str, NesKey); 8] = [
+        ("a", NesKey::A),
+        ("b", NesKey::B),
+        ("select", NesKey::Select),
+        ("start", NesKey::Start),
+        ("up", NesKey::Up),
+        ("down", NesKey::Down),
+        ("left", NesKey::Left),
+        ("right", NesKey::Right),
+    ];
+
     pub fn new(controller: Option<&mut NesController>) -> Self {
         Self {
             controller: controller.map(|c| c as *mut NesController),
+        }
+    }
+
+    pub fn register(engine: &mut Engine) {
+        engine.register_type::<Self>();
+
+        for (name, key) in Self::KEYS {
+            engine.register_get_set(
+                format!("{name}_pressed"),
+                move |w: &mut Self| w.get_button(key),
+                move |w: &mut Self, value| w.set_button(key, value),
+            );
         }
     }
 
@@ -196,6 +253,14 @@ impl UIWrapper {
             output: output as *mut Output,
             font_factory: font_factory as *mut FontFactory,
         }
+    }
+
+    pub fn register(engine: &mut Engine) {
+        engine
+            .register_type::<Self>()
+            .register_fn("draw_text", Self::draw_text)
+            .register_fn("draw_rect", Self::draw_rect)
+            .register_fn("draw_fill_rect", Self::draw_fill_rect);
     }
 
     pub fn draw_text(&mut self, x: INT, y: INT, msg: &str) {
