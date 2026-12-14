@@ -1,3 +1,4 @@
+use enum_iterator::Sequence;
 use rustines_core::{Output, System};
 
 use crate::FontFactory;
@@ -8,12 +9,25 @@ pub struct EngineContext<'a> {
     pub font_factory: &'a mut FontFactory,
 }
 
+#[derive(Hash, Clone, Copy, PartialEq, Eq, Debug, Sequence)]
+pub enum ScriptEngineHook {
+    FrameStart,
+    FrameEnd,
+}
+
+impl ScriptEngineHook {
+    pub fn hook_name(&self) -> &'static str {
+        match self {
+            ScriptEngineHook::FrameStart => "on_frame_start",
+            ScriptEngineHook::FrameEnd => "on_frame_end",
+        }
+    }
+}
+
 pub trait ScriptEngine {
     fn reload_script(&mut self) -> Result<(), String>;
-
-    fn invoke_on_frame_start<'a>(&mut self, context: EngineContext<'a>) -> Result<(), String>;
-
-    fn invoke_on_frame_end<'a>(&mut self, context: EngineContext<'a>) -> Result<(), String>;
+    fn has_hook(&self, hook: ScriptEngineHook) -> bool;
+    fn invoke_hook(&mut self, hook: ScriptEngineHook, ctx: EngineContext) -> Result<(), String>;
 }
 
 pub struct NoScriptEngine;
@@ -23,11 +37,11 @@ impl ScriptEngine for NoScriptEngine {
         Ok(())
     }
 
-    fn invoke_on_frame_start(&mut self, _context: EngineContext<'_>) -> Result<(), String> {
-        Ok(())
+    fn has_hook(&self, _hook: ScriptEngineHook) -> bool {
+        false
     }
 
-    fn invoke_on_frame_end(&mut self, _context: EngineContext<'_>) -> Result<(), String> {
+    fn invoke_hook(&mut self, _hook: ScriptEngineHook, _ctx: EngineContext) -> Result<(), String> {
         Ok(())
     }
 }

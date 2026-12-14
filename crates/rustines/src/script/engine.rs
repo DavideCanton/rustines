@@ -1,11 +1,14 @@
 use std::{
+    collections::HashMap,
     fs, io,
     path::{Path, PathBuf},
     time::UNIX_EPOCH,
 };
 
+use enum_iterator::all;
+use log::info;
 use rhai::{AST, Engine, Scope};
-use rustines_gui::{EngineContext, ScriptEngine};
+use rustines_gui::{EngineContext, ScriptEngine, ScriptEngineHook};
 
 use crate::script::wrappers::{
     ControllerWrapper, CpuWrapper, RamWrapper, SystemWrapper, UIWrapper, VRamWrapper,
@@ -16,6 +19,7 @@ pub struct RhaiScriptEngine {
     script_ast: Option<AST>,
     script_path: PathBuf,
     last_update_date: Option<u64>,
+    hook_map: HashMap<ScriptEngineHook, bool>,
 }
 
 impl RhaiScriptEngine {
@@ -34,24 +38,7 @@ impl RhaiScriptEngine {
             script_ast: None,
             script_path: script_path.to_path_buf(),
             last_update_date: None,
-        }
-    }
-
-    fn invoke(&mut self, name: &str, ctx: EngineContext) -> Result<(), String> {
-        if let Some(ast) = self.script_ast.as_ref()
-            && ast.iter_functions().any(|f| f.name == name)
-        {
-            let mut scope = Scope::new();
-            scope.push_constant("nes", SystemWrapper::new(ctx.system));
-            scope.push_constant("ui", UIWrapper::new(ctx.output, ctx.font_factory));
-
-            let res = self.engine.call_fn::<()>(&mut scope, ast, name, ());
-            if let Err(e) = res.as_ref() {
-                log::warn!("Script invocation {name} failed: {e:?}");
-            }
-            res.map_err(|e| e.to_string())
-        } else {
-            Ok(())
+            hook_map: HashMap::new(),
         }
     }
 }
@@ -65,21 +52,50 @@ impl ScriptEngine for RhaiScriptEngine {
                     .compile_file(self.script_path.clone())
                     .map_err(|e| e.to_string())?;
 
+                for hook in all::<ScriptEngineHook>() {
+                    let name = hook.hook_name();
+                    self.hook_map
+                        .insert(hook, ast.iter_functions().any(|f| f.name == name));
+                }
+
                 self.script_ast = Some(ast);
                 self.last_update_date = Some(date);
+
+                info!("Loaded script {:?}", self.script_path);
             }
         } else {
             self.script_ast = None;
+            self.hook_map.clear();
         }
         Ok(())
     }
 
-    fn invoke_on_frame_start(&mut self, ctx: EngineContext) -> Result<(), String> {
-        self.invoke("on_frame_start", ctx)
+    fn has_hook(&self, hook: ScriptEngineHook) -> bool {
+        self.hook_map.get(&hook).copied().unwrap_or(false)
     }
 
-    fn invoke_on_frame_end(&mut self, ctx: EngineContext) -> Result<(), String> {
-        self.invoke("on_frame_end", ctx)
+    fn invoke_hook(&mut self, hook: ScriptEngineHook, ctx: EngineContext) -> Result<(), String> {
+        let has_fn = self.has_hook(hook);
+
+        if has_fn {
+            let mut scope = Scope::new();
+            scope.push_constant("nes", SystemWrapper::new(ctx.system));
+            scope.push_constant("ui", UIWrapper::new(ctx.output, ctx.font_factory));
+
+            let hook_name = hook.hook_name();
+            let res = self.engine.call_fn::<()>(
+                &mut scope,
+                self.script_ast.as_ref().unwrap(),
+                hook_name,
+                (),
+            );
+            if let Err(e) = res.as_ref() {
+                log::warn!("Script invocation {hook_name} failed: {e:?}");
+            }
+            res.map_err(|e| e.to_string())
+        } else {
+            Ok(())
+        }
     }
 }
 

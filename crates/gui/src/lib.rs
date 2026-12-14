@@ -18,7 +18,7 @@ pub use audio::output::CpalOutput;
 pub use platform::{
     PendingInputMap, PendingVideoOutput, Platform, ReadEventConstructor, WriteEventConstructor,
 };
-pub use script::{EngineContext, NoScriptEngine, ScriptEngine, ScriptEngineBox};
+pub use script::{EngineContext, NoScriptEngine, ScriptEngine, ScriptEngineBox, ScriptEngineHook};
 pub use types::AppEventLoopProxy;
 pub use utils::{TraceTargets, create_pixels, init_logger, read_file};
 pub use video::font::{FontFactory, TextLocation};

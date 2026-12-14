@@ -7,6 +7,7 @@ edition = "2024"
 [dependencies]
 anyhow = { workspace = true }
 cpal = { version = "0.18" }
+enum-iterator = { workspace = true }
 flexi_logger = { workspace = true }
 fontdue = "0.9"
 gilrs = { version = "0.11", features = ["serde-serialize"] }

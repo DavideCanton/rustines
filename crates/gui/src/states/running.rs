@@ -12,14 +12,14 @@ use winit::{
 use winit_input_helper::WinitInputHelper;
 
 use crate::{
-    AppEventLoopProxy, CustomEvents, FontFactory, Platform, ScriptEngine,
+    AppEventLoopProxy, CustomEvents, FontFactory, Platform,
     app_structs::{AutoABState, SpeedupState},
     constants::{self as C, INNER_SIZE},
     fps_counter::FpsCounter,
     input::InputMap,
     pattern_window::PatternTableWindow,
     save_game::{load_save_state, save_game, save_state},
-    script::{EngineContext, ScriptEngineBox},
+    script::{EngineContext, ScriptEngineBox, ScriptEngineHook},
     states::{State, state::PlatformBox},
     types::KeyMap,
 };
@@ -134,16 +134,16 @@ impl RunningState {
         );
     }
 
-    fn script_callback(
-        &mut self,
-        cb: impl FnOnce(&mut dyn ScriptEngine, EngineContext) -> Result<(), String>,
-    ) -> Result<(), String> {
+    fn script_callback(&mut self, hook: ScriptEngineHook) -> Result<(), String> {
+        if !self.script_engine.has_hook(hook) {
+            return Ok(());
+        }
         let ctx = EngineContext {
             font_factory: &mut self.font_factory,
             output: &mut self.output,
             system: &mut self.system,
         };
-        cb(self.script_engine.as_mut(), ctx)
+        self.script_engine.invoke_hook(hook, ctx)
     }
 
     fn update_logic(&mut self) {
@@ -154,7 +154,7 @@ impl RunningState {
                 1
             };
             for _ in 0..frame_to_run {
-                let _ = self.script_callback(|engine, ctx| engine.invoke_on_frame_start(ctx));
+                let _ = self.script_callback(ScriptEngineHook::FrameStart);
 
                 self.update_counter.update();
                 while !self.system.ppu().frame_ready() {
@@ -162,7 +162,7 @@ impl RunningState {
                     self.auto_ab.process_tick(self.system.controller1_mut());
                 }
 
-                let _ = self.script_callback(|engine, ctx| engine.invoke_on_frame_end(ctx));
+                let _ = self.script_callback(ScriptEngineHook::FrameEnd);
 
                 // save if enough frames have passed
                 let current_frame = self.system.ppu().current_frame();
