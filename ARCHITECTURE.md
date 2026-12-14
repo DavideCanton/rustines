@@ -20,8 +20,8 @@ This document describes the relationships between the core components of the Rus
 | `RenderQueue`       | `rustines_core` | Struct | Layered render queue for deferred drawable items              |
 | `RenderingLayer`    | `rustines_core` | Enum   | Render layer: `StatusText` or `Script`                        |
 | `Drawable`          | `rustines_core` | Trait  | Interface for items that can be rendered by the queue         |
-| `ScriptEngine`      | `rustines_gui`  | Trait  | Scripting interface: `reload_script`, `invoke_on_frame_start/end` |
-| `NoScriptEngine`    | `rustines_gui`  | Struct | No-op script engine implementation. Used in wasm build.                            |
+| `ScriptEngine`      | `rustines_gui`  | Trait  | Scripting interface: `reload_script`, `invoke_hook`           |
+| `NoScriptEngine`    | `rustines_gui`  | Struct | No-op script engine implementation. Used in wasm build.       |
 | `RhaiScriptEngine`  | `rustines`      | Struct | Rhai-based script engine, compiles `.rhai` scripts. Used in desktop build.            |
 | `EngineContext`     | `rustines_gui`  | Struct | Context passed to scripts: `System`, `Output`, `FontFactory`  |
 | `NesController`     | `rustines_core` | Struct | Standard NES controller input                                 |
@@ -237,7 +237,7 @@ A layered queue for deferred rendering of drawable items. Items are enqueued wit
 
 ### ScriptEngine
 
-The scripting layer that allows scripts to observe and modify the emulator state at runtime. The `ScriptEngine` trait defines three methods: `reload_script()` (watches the `.rhai` file for changes), `invoke_on_frame_start()`, and `invoke_on_frame_end()`. `RunningState` calls these hooks each frame.
+The scripting layer that allows scripts to observe and modify the emulator state at runtime. The `ScriptEngine` trait defines three methods: `reload_script()` (watches the `.rhai` file for changes), `has_hook()` and `invoke_hook()`. `RunningState` calls these hooks each frame.
 
 `RhaiScriptEngine` is the concrete implementation using the Rhai scripting engine. It compiles `.rhai` scripts into ASTs and registers wrappers for safe access to emulator internals:
 
@@ -352,4 +352,4 @@ Scripts are compiled into Rhai ASTs and invoked at frame start/end. Wrappers pro
 
 12. **RenderQueue**: The `Output` struct owns a `RenderQueue` and calls `Output::render()` each frame. Items are enqueued with a layer and duration, rendered via `Drawable::render()`, and removed when their frame counter expires. This provides non-blocking transient overlays (status text, script output) on top of the Ppu-rendered frame.
 
-13. **ScriptEngine**: `RunningState` holds a `ScriptEngineBox` and calls `invoke_on_frame_start()` and `invoke_on_frame_end()` each frame. `RhaiScriptEngine` passes an `EngineContext` containing `System`, `Output`, and `FontFactory`. Wrappers (`SystemWrapper`, `CpuWrapper`, `RamWrapper`, `VRamWrapper`, `UIWrapper`) provide safe access to emulator state. UI wrappers enqueue `Drawable` items into the `RenderQueue` for overlay rendering. Scripts are reloaded from disk when their modification time changes.
+13. **ScriptEngine**: `RunningState` holds a `ScriptEngineBox` and calls `has_hook()` and `invoke_hook()` each frame. `RhaiScriptEngine` passes an `EngineContext` containing `System`, `Output`, and `FontFactory`. Wrappers (`SystemWrapper`, `CpuWrapper`, `RamWrapper`, `VRamWrapper`, `UIWrapper`) provide safe access to emulator state. UI wrappers enqueue `Drawable` items into the `RenderQueue` for overlay rendering. Scripts are reloaded from disk when their modification time changes.
