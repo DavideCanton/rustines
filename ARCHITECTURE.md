@@ -4,33 +4,33 @@ This document describes the relationships between the core components of the Rus
 
 ## Component Overview
 
-| Component           | Crate           | Type   | Description                                                   |
-| ------------------- | --------------- | ------ | ------------------------------------------------------------- |
-| `App`               | `rustines_gui`  | Struct | Main application entry point, manages state transitions       |
-| `RunningState`      | `rustines_gui`  | Struct | Running state holding the `System`, drives the emulation loop |
-| `System`            | `rustines_core` | Struct | Top-level emulation system, owns all hardware components      |
-| `Cpu`               | `rustines_core` | Struct | 6502 CPU emulator, executes instructions                      |
-| `Bus`               | `rustines_core` | Struct | Borrowed reference bus connecting all hardware components     |
-| `Ppu`               | `rustines_core` | Struct | Picture Processing Unit, handles graphics rendering           |
-| `Apu`               | `rustines_core` | Struct | Audio Processing Unit, handles sound generation               |
-| `Mapper`            | `rustines_core` | Trait  | Memory mapper interface for different NES cartridges          |
-| `VideoOutput`       | `rustines_core` | Trait  | Rendering interface for pixel output                          |
-| `AudioOutput`       | `rustines_core` | Trait  | Audio output interface for sound playback                     |
-| `Output`            | `rustines_core` | Struct | Wraps `VideoOutput`, `AudioOutput`, and `RenderQueue`         |
-| `RenderQueue`       | `rustines_core` | Struct | Layered render queue for deferred drawable items              |
-| `RenderingLayer`    | `rustines_core` | Enum   | Render layer: `StatusText` or `Script`                        |
-| `Drawable`          | `rustines_core` | Trait  | Interface for items that can be rendered by the queue         |
-| `ScriptEngine`      | `rustines_gui`  | Trait  | Scripting interface: `reload_script`, `invoke_hook`           |
-| `NoScriptEngine`    | `rustines_gui`  | Struct | No-op script engine implementation. Used in wasm build.       |
-| `RhaiScriptEngine`  | `rustines`      | Struct | Rhai-based script engine, compiles `.rhai` scripts. Used in desktop build.            |
-| `EngineContext`     | `rustines_gui`  | Struct | Context passed to scripts: `System`, `Output`, `FontFactory`  |
-| `NesController`     | `rustines_core` | Struct | Standard NES controller input                                 |
-| `Controller2`       | `rustines_core` | Enum   | Second controller: `NesController` or `Zapper`                |
-| `Zapper`            | `rustines_core` | Struct | Light gun input device                                        |
-| `OamDmaState`       | `rustines_core` | Enum   | OAM DMA state machine                                         |
-| `DmcDmaState`       | `rustines_core` | Enum   | DMC DMA state machine                                         |
-| `InstructionTracer` | `rustines_core` | Struct | Traces instruction execution for debugging                    |
-| `NesRam`            | `rustines_core` | Type   | Type alias for `[u8; 2048]` — 2 KB of NES internal RAM        |
+| Component           | Crate           | Type   | Description                                                                |
+| ------------------- | --------------- | ------ | -------------------------------------------------------------------------- |
+| `App`               | `rustines_gui`  | Struct | Main application entry point, manages state transitions                    |
+| `RunningState`      | `rustines_gui`  | Struct | Running state holding the `System`, drives the emulation loop              |
+| `System`            | `rustines_core` | Struct | Top-level emulation system, owns all hardware components                   |
+| `Cpu`               | `rustines_core` | Struct | 6502 CPU emulator, executes instructions                                   |
+| `Bus`               | `rustines_core` | Struct | Borrowed reference bus connecting all hardware components                  |
+| `Ppu`               | `rustines_core` | Struct | Picture Processing Unit, handles graphics rendering                        |
+| `Apu`               | `rustines_core` | Struct | Audio Processing Unit, handles sound generation                            |
+| `Mapper`            | `rustines_core` | Trait  | Memory mapper interface for different NES cartridges                       |
+| `VideoOutput`       | `rustines_core` | Trait  | Rendering interface for pixel output                                       |
+| `AudioOutput`       | `rustines_core` | Trait  | Audio output interface for sound playback                                  |
+| `Output`            | `rustines_core` | Struct | Wraps `VideoOutput`, `AudioOutput`, and `RenderQueue`                      |
+| `RenderQueue`       | `rustines_core` | Struct | Layered render queue for deferred drawable items                           |
+| `RenderingLayer`    | `rustines_core` | Enum   | Render layer: `StatusText` or `Script`                                     |
+| `Drawable`          | `rustines_core` | Trait  | Interface for items that can be rendered by the queue                      |
+| `ScriptEngine`      | `rustines_gui`  | Trait  | Scripting interface: `reload_script`, `invoke_hook`                        |
+| `NoScriptEngine`    | `rustines_gui`  | Struct | No-op script engine implementation. Used in wasm build.                    |
+| `RhaiScriptEngine`  | `rustines`      | Struct | Rhai-based script engine, compiles `.rhai` scripts. Used in desktop build. |
+| `EngineContext`     | `rustines_gui`  | Struct | Context passed to scripts: `System`, `Output`, `FontFactory`               |
+| `NesController`     | `rustines_core` | Struct | Standard NES controller input                                              |
+| `Controller2`       | `rustines_core` | Enum   | Second controller: `NesController` or `Zapper`                             |
+| `Zapper`            | `rustines_core` | Struct | Light gun input device                                                     |
+| `OamDmaState`       | `rustines_core` | Enum   | OAM DMA state machine                                                      |
+| `DmcDmaState`       | `rustines_core` | Enum   | DMC DMA state machine                                                      |
+| `InstructionTracer` | `rustines_core` | Struct | Traces instruction execution for debugging                                 |
+| `NesRam`            | `rustines_core` | Type   | Type alias for `[u8; 2048]` — 2 KB of NES internal RAM                     |
 
 ## Architecture Diagram
 
@@ -67,6 +67,10 @@ graph LR
         MapperN["Mapper0..N"]
         PixelsVideoOutput["PixelsVideoOutput"]
         CpalOutput["CpalOutput"]
+        NoVideo["NoVideo"]
+        NoAudio["NoAudio"]
+        Text["Text"]
+        Rect["Rect"]
     end
 
     subgraph OutputLayer["Output Layer"]
@@ -104,9 +108,12 @@ graph LR
     Output -->|"owns"| RenderQueue
 
     RenderQueue -->|"manages"| DrawableT
-    DrawableT -->|"implemented by"| DrawableItems["Script, StatusText drawables"]
+    RenderQueue -->|"draws onto"| VideoOutput
+    DrawableT -->|"implemented by"| Text
+    DrawableT -->|"implemented by"| Rect
 
     RunningState -->|"contains"| ScriptEngineT
+    RunningState -->|"owns"| FontFactory
     RunningState -->|"passes"| EngineCtx
 
     ScriptEngineT -->|"implemented by"| RhaiScriptEngine
@@ -129,7 +136,9 @@ graph LR
 
     MapperT -->|"implemented by"| MapperN
     VideoOutput -->|"implemented by"| PixelsVideoOutput
+    VideoOutput -->|"implemented by"| NoVideo
     AudioOutput -->|"implemented by"| CpalOutput
+    AudioOutput -->|"implemented by"| NoAudio
 
     style App fill:#e1f5fe
     style RunningState fill:#e1f5fe
@@ -245,6 +254,7 @@ The scripting layer that allows scripts to observe and modify the emulator state
 - **CpuWrapper**: Read/write access to CPU registers (A, X, Y, P, PC, SP)
 - **RamWrapper**: Index-based access to NES RAM (`ram[addr]`)
 - **VRamWrapper**: Index-based access to VRAM (`vram[addr]`)
+- **ControllerWrapper**: Read/write access to button status. One for each controller
 - **UIWrapper**: Drawing primitives (`draw_text`, `draw_rect`, `draw_fill_rect`) that enqueue `Drawable` items into the `RenderQueue`
 
 `EngineContext` is passed to each invocation and provides mutable references to `System`, `Output`, and `FontFactory`. `NoScriptEngine` is a no-op implementation used when no script is loaded.
@@ -313,6 +323,8 @@ flowchart TD
     SysW -->|"exposes"| CpuW["CpuWrapper"]
     SysW -->|"exposes"| RamW["RamWrapper"]
     SysW -->|"exposes"| VramW["VRamWrapper"]
+    SysW -->|"exposes"| Ctrl1W["ControllerWrapper1"]
+    SysW -->|"exposes"| Ctrl2W["ControllerWrapper2"]
 
     Rhai -->|"wraps"| UiW["UIWrapper"]
     UiW -->|"calls"| DrawText["draw_text()"]
@@ -352,4 +364,4 @@ Scripts are compiled into Rhai ASTs and invoked at frame start/end. Wrappers pro
 
 12. **RenderQueue**: The `Output` struct owns a `RenderQueue` and calls `Output::render()` each frame. Items are enqueued with a layer and duration, rendered via `Drawable::render()`, and removed when their frame counter expires. This provides non-blocking transient overlays (status text, script output) on top of the Ppu-rendered frame.
 
-13. **ScriptEngine**: `RunningState` holds a `ScriptEngineBox` and calls `has_hook()` and `invoke_hook()` each frame. `RhaiScriptEngine` passes an `EngineContext` containing `System`, `Output`, and `FontFactory`. Wrappers (`SystemWrapper`, `CpuWrapper`, `RamWrapper`, `VRamWrapper`, `UIWrapper`) provide safe access to emulator state. UI wrappers enqueue `Drawable` items into the `RenderQueue` for overlay rendering. Scripts are reloaded from disk when their modification time changes.
+13. **ScriptEngine**: `RunningState` holds a `ScriptEngineBox` and calls `has_hook()` and `invoke_hook()` each frame. `RhaiScriptEngine` passes an `EngineContext` containing `System`, `Output`, and `FontFactory`. Wrappers provide safe access to emulator state. UI wrappers enqueue `Drawable` items into the `RenderQueue` for overlay rendering. Scripts are reloaded from disk when their modification time changes.
