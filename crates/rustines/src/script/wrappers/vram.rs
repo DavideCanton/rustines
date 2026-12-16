@@ -7,10 +7,8 @@ pub struct VRamWrapper {
 }
 
 impl VRamWrapper {
-    pub fn new(system: &mut System) -> Self {
-        Self {
-            system: system as *mut System,
-        }
+    pub fn new(system: *mut System) -> Self {
+        Self { system }
     }
 
     pub fn register(engine: &mut Engine) {

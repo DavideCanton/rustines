@@ -1,5 +1,5 @@
 use rhai::{Engine, INT};
-use rustines_core::System;
+use rustines_core::{System, arch::system::SystemFields};
 
 use crate::script::wrappers::{ControllerWrapper, CpuWrapper, RamWrapper, VRamWrapper};
 
@@ -16,13 +16,15 @@ pub struct SystemWrapper {
 
 impl SystemWrapper {
     pub fn new(system: &mut System) -> Self {
+        let fields = SystemFields::new(system);
+
         Self {
-            system: system as *mut System,
-            cpu_wrapper: CpuWrapper::new(system.cpu_mut()),
-            ram_wrapper: RamWrapper::new(system.ram_mut()),
-            vram_wrapper: VRamWrapper::new(system),
-            ctrl1_wrapper: ControllerWrapper::new(Some(system.controller1_mut())),
-            ctrl2_wrapper: ControllerWrapper::new(system.controller2_mut()),
+            system: fields.system,
+            cpu_wrapper: CpuWrapper::new(fields.cpu),
+            ram_wrapper: RamWrapper::new(fields.ram),
+            vram_wrapper: VRamWrapper::new(fields.system),
+            ctrl1_wrapper: ControllerWrapper::new(Some(fields.controller1)),
+            ctrl2_wrapper: ControllerWrapper::new(fields.controller2),
         }
     }
 

@@ -215,6 +215,32 @@ impl System {
     }
 }
 
+/// Helper struct that exposes some fields of `System` as pointers.
+///
+/// Used by the scripting engine.
+pub struct SystemFields {
+    pub system: *mut System,
+    pub cpu: *mut Cpu,
+    pub ram: *mut NesRam,
+    pub controller1: *mut NesController,
+    pub controller2: Option<*mut NesController>,
+}
+
+impl SystemFields {
+    pub fn new(system: &mut System) -> Self {
+        SystemFields {
+            system: system as *mut System,
+            cpu: &raw mut system.cpu,
+            ram: &raw mut system.nes_ram,
+            controller1: &raw mut system.controller1,
+            controller2: match &mut system.controller2 {
+                Controller2::NesController(ctrl) => Some(&raw mut *ctrl),
+                Controller2::Zapper(..) => None,
+            },
+        }
+    }
+}
+
 fn default_1() -> NesController {
     NesController::new(1)
 }

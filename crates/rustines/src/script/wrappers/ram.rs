@@ -7,10 +7,8 @@ pub struct RamWrapper {
 }
 
 impl RamWrapper {
-    pub fn new(ram: &mut NesRam) -> Self {
-        Self {
-            nes_ram: ram as *mut NesRam,
-        }
+    pub fn new(nes_ram: *mut NesRam) -> Self {
+        Self { nes_ram }
     }
 
     pub fn register(engine: &mut Engine) {

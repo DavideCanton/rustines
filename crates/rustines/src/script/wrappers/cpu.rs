@@ -7,10 +7,8 @@ pub struct CpuWrapper {
 }
 
 impl CpuWrapper {
-    pub fn new(cpu: &mut Cpu) -> Self {
-        Self {
-            cpu: cpu as *mut Cpu,
-        }
+    pub fn new(cpu: *mut Cpu) -> Self {
+        Self { cpu }
     }
 
     pub fn register(engine: &mut Engine) {

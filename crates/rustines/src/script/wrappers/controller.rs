@@ -17,10 +17,8 @@ impl ControllerWrapper {
         ("right", NesKey::Right),
     ];
 
-    pub fn new(controller: Option<&mut NesController>) -> Self {
-        Self {
-            controller: controller.map(|c| c as *mut NesController),
-        }
+    pub fn new(controller: Option<*mut NesController>) -> Self {
+        Self { controller }
     }
 
     pub fn register(engine: &mut rhai::Engine) {
