@@ -7,7 +7,6 @@ use std::{
 
 use enum_iterator::all;
 use log::info;
-use rhai::{AST, Engine, Scope};
 use rustines_gui::{EngineContext, ScriptEngine, ScriptEngineHook};
 
 use crate::script::wrappers::{
@@ -15,8 +14,8 @@ use crate::script::wrappers::{
 };
 
 pub struct RhaiScriptEngine {
-    engine: Engine,
-    script_ast: Option<AST>,
+    engine: rhai::Engine,
+    script_ast: Option<rhai::AST>,
     script_path: PathBuf,
     last_update_date: Option<u64>,
     hook_map: HashMap<ScriptEngineHook, bool>,
@@ -24,7 +23,7 @@ pub struct RhaiScriptEngine {
 
 impl RhaiScriptEngine {
     pub fn new(script_path: &Path) -> Self {
-        let mut engine = Engine::new();
+        let mut engine = rhai::Engine::new();
 
         SystemWrapper::register(&mut engine);
         CpuWrapper::register(&mut engine);
@@ -78,16 +77,16 @@ impl ScriptEngine for RhaiScriptEngine {
         let has_fn = self.has_hook(hook);
 
         if has_fn {
-            let mut scope = Scope::new();
-            scope.push_constant("nes", SystemWrapper::new(ctx.system));
-            scope.push_constant("ui", UIWrapper::new(ctx.output, ctx.font_factory));
+            let mut scope = rhai::Scope::new();
+            let nes = SystemWrapper::new(ctx.system);
+            let ui = UIWrapper::new(ctx.output, ctx.font_factory);
 
             let hook_name = hook.hook_name();
             let res = self.engine.call_fn::<()>(
                 &mut scope,
                 self.script_ast.as_ref().unwrap(),
                 hook_name,
-                (),
+                (nes, ui),
             );
             if let Err(e) = res.as_ref() {
                 log::warn!("Script invocation {hook_name} failed: {e:?}");
