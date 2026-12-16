@@ -24,6 +24,14 @@ impl RenderQueue {
         }
     }
 
+    pub fn len(&self) -> usize {
+        self.layers.values().map(|v| v.len()).sum()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
     pub fn enqueue<D: Drawable + 'static>(
         &mut self,
         layer: RenderingLayer,
@@ -141,6 +149,8 @@ mod tests {
     #[test]
     fn test_new_queue_is_empty() {
         let queue = RenderQueue::new();
+        assert!(queue.is_empty());
+        assert_eq!(queue.len(), 0);
         assert!(queue.layers.is_empty());
     }
 
@@ -152,10 +162,12 @@ mod tests {
         let layer = queue.layers.get(&RenderingLayer::StatusText).unwrap();
         assert_eq!(layer.len(), 1);
         assert_eq!(layer[0].frame_counter, 3);
+        assert!(!queue.is_empty());
+        assert_eq!(queue.len(), 1);
     }
 
     #[test]
-    fn test_enqueue_multiple_items_same_layer() {
+    fn test_enqueue_multiple_items() {
         let mut queue = RenderQueue::new();
 
         queue.enqueue(RenderingLayer::Script, make_tracker_no_log(1), 2);
@@ -163,6 +175,12 @@ mod tests {
 
         let layer = queue.layers.get(&RenderingLayer::Script).unwrap();
         assert_eq!(layer.len(), 2);
+        assert!(!queue.is_empty());
+        assert_eq!(queue.len(), 2);
+
+        queue.enqueue(RenderingLayer::StatusText, make_tracker_no_log(3), 2);
+        assert!(!queue.is_empty());
+        assert_eq!(queue.len(), 3);
     }
 
     #[test]

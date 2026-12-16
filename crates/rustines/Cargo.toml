@@ -15,5 +15,9 @@ rustines_core = { path = "../core" }
 rustines_gui = { path = "../gui" }
 winit = { workspace = true }
 
+[dev-dependencies]
+serde = { workspace = true }
+typetag = { workspace = true }
+
 [lints]
 workspace = true

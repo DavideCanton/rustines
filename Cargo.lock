@@ -2309,6 +2309,8 @@ dependencies = [
  "rhai",
  "rustines_core",
  "rustines_gui",
+ "serde",
+ "typetag",
  "winit",
 ]
 

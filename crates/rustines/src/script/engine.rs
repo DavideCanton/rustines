@@ -78,15 +78,13 @@ impl ScriptEngine for RhaiScriptEngine {
 
         if has_fn {
             let mut scope = rhai::Scope::new();
-            let nes = SystemWrapper::new(ctx.system);
-            let ui = UIWrapper::new(ctx.output, ctx.font_factory);
 
             let hook_name = hook.hook_name();
             let res = self.engine.call_fn::<()>(
                 &mut scope,
                 self.script_ast.as_ref().unwrap(),
                 hook_name,
-                (nes, ui),
+                callback_args(ctx),
             );
             if let Err(e) = res.as_ref() {
                 log::warn!("Script invocation {hook_name} failed: {e:?}");
@@ -104,4 +102,70 @@ fn last_update_date(path: &Path) -> io::Result<u64> {
         .duration_since(UNIX_EPOCH)
         .expect("Invalid timestamp")
         .as_secs())
+}
+
+fn callback_args(ctx: EngineContext) -> (SystemWrapper, UIWrapper) {
+    let nes = SystemWrapper::new(ctx.system);
+    let ui = UIWrapper::new(ctx.output, ctx.font_factory);
+    (nes, ui)
+}
+
+#[cfg(test)]
+mod tests {
+    use rustines_core::{Mapper, MirroringType, Output, System, utils::named::Named};
+    use rustines_gui::{EngineContext, FontFactory};
+    use serde::{Deserialize, Serialize};
+
+    use crate::script::engine::callback_args;
+
+    #[derive(Serialize, Deserialize)]
+    struct FakeMapper;
+
+    impl Named for FakeMapper {
+        fn name(&self) -> &str {
+            "foo"
+        }
+    }
+
+    #[typetag::serde]
+    impl Mapper for FakeMapper {
+        fn mirroring_mode(&self) -> MirroringType {
+            MirroringType::Vertical
+        }
+
+        fn fetch_cpu(&self, _addr: u16) -> u8 {
+            todo!()
+        }
+
+        fn store_cpu(&mut self, _addr: u16, _val: u8) {
+            todo!()
+        }
+
+        fn fetch_ppu(&self, _addr: u16) -> u8 {
+            0
+        }
+
+        fn store_ppu(&mut self, _addr: u16, _val: u8) {
+            todo!()
+        }
+    }
+
+    #[test]
+    pub fn test_engine_ctx() {
+        let mapper = Box::new(FakeMapper);
+        let mut output = Output::empty();
+
+        let ctx = EngineContext {
+            font_factory: &mut FontFactory::new(),
+            output: &mut output,
+            system: &mut System::new(mapper, false),
+        };
+
+        let (mut nes, mut ui) = callback_args(ctx);
+
+        assert_eq!(nes.cpu_wrapper.get_a(), 0);
+        ui.draw_fill_rect(0, 1, 2, 3, 42);
+
+        assert_eq!(output.render_queue_mut().len(), 1);
+    }
 }

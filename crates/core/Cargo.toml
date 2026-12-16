@@ -13,7 +13,7 @@ log = { workspace = true }
 rustines_macro = { path = "../macro" }
 serde = { workspace = true }
 serde-big-array = "0.5.1"
-typetag = "0.2.23"
+typetag = { workspace = true }
 zip = { version = "9.0", features = ["deflate"], default-features = false }
 
 [dev-dependencies]
