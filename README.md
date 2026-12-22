@@ -4,12 +4,12 @@ An (ambitious) project aimed to develop a NES emulator written in Rust.
 
 Stuff implemented:
 
-- [x] run roms (mappers 0, 1, 2, 3 implemented)
-- [x] ppu
-- [x] audio
-- [x] input handling (~~not the zapper~~ zapper too!)
-- [x] wasm support
-- [x] scripting engine
+- [x] 🏃 run roms (mappers 0, 1, 2, 3 implemented)
+- [x] 🖌️ ppu
+- [x] 🎵 audio
+- [x] 🕹️ input handling (~~not the zapper~~ zapper too!)
+- [x] 🔧 wasm support
+- [x] 📜 scripting engine
 
 The code is poorly documented at the moment.
 
