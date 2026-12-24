@@ -40,3 +40,5 @@ web/src/app/generated/
 web/dist/
 web/node_modules/
 web/.angular/
+
+scripts/

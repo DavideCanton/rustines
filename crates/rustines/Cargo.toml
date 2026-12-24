@@ -8,6 +8,7 @@ default-run = "rustines"
 [dependencies]
 clap = { workspace = true }
 enum-iterator = { workspace = true }
+glob = "0.3.4"
 log = { workspace = true }
 pollster = "1"
 rhai = "1.27"

@@ -27,7 +27,7 @@ impl ScriptEngineHook {
 pub trait ScriptEngine {
     fn reload_script(&mut self) -> Result<(), String>;
     fn has_hook(&self, hook: ScriptEngineHook) -> bool;
-    fn invoke_hook(&mut self, hook: ScriptEngineHook, ctx: EngineContext) -> Result<(), String>;
+    fn invoke_hook(&mut self, hook: ScriptEngineHook, ctx: EngineContext);
 }
 
 pub struct NoScriptEngine;
@@ -41,9 +41,7 @@ impl ScriptEngine for NoScriptEngine {
         false
     }
 
-    fn invoke_hook(&mut self, _hook: ScriptEngineHook, _ctx: EngineContext) -> Result<(), String> {
-        Ok(())
-    }
+    fn invoke_hook(&mut self, _hook: ScriptEngineHook, _ctx: EngineContext) {}
 }
 
 pub type ScriptEngineBox = Box<dyn ScriptEngine>;

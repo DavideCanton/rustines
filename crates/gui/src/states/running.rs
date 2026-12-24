@@ -134,16 +134,15 @@ impl RunningState {
         );
     }
 
-    fn script_callback(&mut self, hook: ScriptEngineHook) -> Result<(), String> {
-        if !self.script_engine.has_hook(hook) {
-            return Ok(());
+    fn script_callback(&mut self, hook: ScriptEngineHook) {
+        if self.script_engine.has_hook(hook) {
+            let ctx = EngineContext {
+                font_factory: &mut self.font_factory,
+                output: &mut self.output,
+                system: &mut self.system,
+            };
+            self.script_engine.invoke_hook(hook, ctx);
         }
-        let ctx = EngineContext {
-            font_factory: &mut self.font_factory,
-            output: &mut self.output,
-            system: &mut self.system,
-        };
-        self.script_engine.invoke_hook(hook, ctx)
     }
 
     fn update_logic(&mut self) {
@@ -154,7 +153,7 @@ impl RunningState {
                 1
             };
             for _ in 0..frame_to_run {
-                let _ = self.script_callback(ScriptEngineHook::FrameStart);
+                self.script_callback(ScriptEngineHook::FrameStart);
 
                 self.update_counter.update();
                 while !self.system.ppu().frame_ready() {
@@ -162,7 +161,7 @@ impl RunningState {
                     self.auto_ab.process_tick(self.system.controller1_mut());
                 }
 
-                let _ = self.script_callback(ScriptEngineHook::FrameEnd);
+                self.script_callback(ScriptEngineHook::FrameEnd);
 
                 // save if enough frames have passed
                 let current_frame = self.system.ppu().current_frame();

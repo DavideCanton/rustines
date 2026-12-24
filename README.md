@@ -25,7 +25,19 @@ The emulator supports basic scripts in [Rhai](https://rhai.rs/).
 
 Scripts are evaluated in a Rhai engine that exposes two global variables: `nes` and `ui`.
 
-The engine expects a file named `script.rhai` in the same folder of the rustines executable. The scripting engine is not enabled in wasm builds, only in the desktop one.
+The scripting engine is not enabled in wasm builds, only in the desktop one.
+
+### Script Discovery
+
+Scripts are discovered via glob patterns matching `*.rhai` files in a ROM-specific directory:
+
+```text
+scripts/{rom_name}/*.rhai
+```
+
+For example, for a ROM named `example.nes`, scripts are loaded from `scripts/example.nes/*.rhai`.
+
+All `.rhai` files in the directory are compiled and stored in a **BTreeMap**, which guarantees **deterministic execution order** (lexicographic by filename). Scripts are hot-reloaded: if a file's modification time changes, it is recompiled and reloaded while unchanged scripts are kept in memory.
 
 ### `nes` (System)
 

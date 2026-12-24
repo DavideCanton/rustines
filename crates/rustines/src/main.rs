@@ -13,8 +13,8 @@ use winit::event_loop::EventLoop;
 
 const WIDTH: u32 = 1024;
 
-fn build_script_engine() -> ScriptEngineBox {
-    let mut engine = RhaiScriptEngine::new(Path::new("script.rhai"));
+fn build_script_engine(rom_name: &str) -> ScriptEngineBox {
+    let mut engine = RhaiScriptEngine::new(Path::new("scripts"), rom_name);
     let _ = engine.reload_script();
     Box::new(engine)
 }
@@ -28,6 +28,8 @@ pub fn main() {
 
     let file_path = Path::new(&args.file_path);
     let (nes_rom, mapper) = read_file(file_path).unwrap();
+
+    let engine = build_script_engine(&nes_rom.rom_name);
 
     info!(
         "Zapper {}",
@@ -44,7 +46,7 @@ pub fn main() {
         WIDTH,
         platform::DesktopPlatform,
         true,
-        build_script_engine(),
+        engine,
         event_loop.create_proxy(),
     );
 
